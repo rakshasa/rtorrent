@@ -91,6 +91,10 @@ public:
 
   void sort();
 
+  bool is_sorting_disabled() const;
+  void disable_sorting();
+  void enable_sorting();
+
   void set_sort_new(const torrent::Object& s) { check_unlocked(); m_sortNew = s; }
   void set_sort_current(const torrent::Object& s) { check_unlocked(); m_sortCurrent = s; }
 
@@ -131,6 +135,7 @@ private:
 
   void        push_back(const std::shared_ptr<Download>& d) { base_type::push_back(d); }
 
+  void        sort_by(const torrent::Object& command);
   inline void insert_visible(const std::shared_ptr<Download>& d);
   inline void erase_internal(iterator itr);
 
@@ -145,6 +150,7 @@ private:
 
   size_type   m_size;
   size_type   m_focus;
+  bool        m_sorting_disabled{};
 
   // These should be replaced by a faster non-string command type.
   torrent::Object    m_sortNew;
@@ -161,6 +167,27 @@ private:
   signal_void                  m_signal_changed;
   torrent::system::callback_id m_callback_changed{torrent::system::make_callback_id()};
 };
+
+inline void
+View::sort() {
+  sort_by(m_sortCurrent);
+}
+
+inline bool
+View::is_sorting_disabled() const {
+  return m_sorting_disabled;
+}
+
+inline void
+View::disable_sorting() {
+  m_sorting_disabled = true;
+}
+
+inline void
+View::enable_sorting() {
+  m_sorting_disabled = false;
+  sort_by(m_sortNew);
+}
 
 } // namespace core
 

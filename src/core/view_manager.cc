@@ -37,6 +37,9 @@ ViewManager::insert(const std::string& name) {
   View* view = new View();
   view->initialize(name);
 
+  if (!empty() && front()->is_sorting_disabled())
+    view->disable_sorting();
+
   base_type::push_back(view);
   return --end();
 }
@@ -67,6 +70,18 @@ ViewManager::sort(const std::string& name, uint32_t timeout) {
   // Should we rename sort, or add a seperate function?
   view->filter();
   view->sort();
+}
+
+void
+ViewManager::disable_sorting() {
+  for (auto* view : *this)
+    view->disable_sorting();
+}
+
+void
+ViewManager::enable_sorting() {
+  for (auto* view : *this)
+    view->enable_sorting();
 }
 
 void

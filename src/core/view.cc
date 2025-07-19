@@ -279,13 +279,16 @@ View::prev_focus(unsigned int i) {
 }
 
 void
-View::sort() {
+View::sort_by(const torrent::Object& command) {
   check_unlocked();
+
+  if (m_sorting_disabled || size_visible() < 2 || command.is_empty())
+    return;
 
   Download* curFocus = focus() != end_visible() ? focus()->get() : NULL;
 
   // Don't go randomly switching around equivalent elements.
-  std::stable_sort(begin(), end_visible(), view_downloads_compare(m_sortCurrent));
+  std::stable_sort(begin(), end_visible(), view_downloads_compare(command));
 
   m_focus = position(std::find_if(begin(), end_visible(), entry_is(curFocus)));
   emit_changed();
@@ -395,7 +398,10 @@ View::clear_filter_on() {
 
 inline void
 View::insert_visible(const std::shared_ptr<Download>& d) {
-  auto itr = std::find_if(begin_visible(), end_visible(), [this, &d](const auto& d2) { return view_downloads_compare(m_sortNew)(d.get(), d2.get()); });
+  auto itr = end_visible();
+
+  if (!m_sorting_disabled)
+    itr = std::find_if(begin_visible(), end_visible(), [this, &d](const auto& d2) { return view_downloads_compare(m_sortNew)(d, d2); });
 
   m_size++;
   m_focus += (m_focus >= position(itr));
