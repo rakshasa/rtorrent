@@ -5,6 +5,7 @@ class TestView : public test_fixture {
 
   CPPUNIT_TEST(test_filter_dispatches_events_to_the_right_downloads);
   CPPUNIT_TEST(test_sort_filter_and_erase);
+  CPPUNIT_TEST(test_batch_sort_new);
   CPPUNIT_TEST(test_sort_refuses_view_changes);
   CPPUNIT_TEST(test_filter_refuses_view_changes);
   CPPUNIT_TEST(test_insert_refuses_view_changes);
@@ -22,6 +23,7 @@ public:
 
   void test_filter_dispatches_events_to_the_right_downloads();
   void test_sort_filter_and_erase();
+  void test_batch_sort_new();
   void test_sort_refuses_view_changes();
   void test_filter_refuses_view_changes();
   void test_insert_refuses_view_changes();

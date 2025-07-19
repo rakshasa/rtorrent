@@ -279,13 +279,13 @@ View::prev_focus(unsigned int i) {
 }
 
 void
-View::sort() {
+View::sort_by(const torrent::Object& command) {
   check_unlocked();
 
   Download* curFocus = focus() != end_visible() ? focus()->get() : NULL;
 
   // Don't go randomly switching around equivalent elements.
-  std::stable_sort(begin(), end_visible(), view_downloads_compare(m_sortCurrent));
+  std::stable_sort(begin(), end_visible(), view_downloads_compare(command));
 
   m_focus = position(std::find_if(begin(), end_visible(), entry_is(curFocus)));
   emit_changed();

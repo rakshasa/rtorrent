@@ -339,6 +339,32 @@ TestView::test_sort_filter_and_erase() {
 }
 
 void
+TestView::test_batch_sort_new() {
+  auto* view = insert_view("test_view");
+  auto* d0   = insert_download();
+  auto* d1   = insert_download();
+  auto* d2   = insert_download();
+  auto* d3   = insert_download();
+
+  view->set_focus(view->begin_visible());
+  view->set_not_visible(d1);
+  CPPUNIT_ASSERT(!view->has_sort_new());
+  CPPUNIT_ASSERT_EQUAL(std::string("d0,d2,d3"), describe_visible(*view));
+
+  // Equal entries keep their relative order both in the batch and on insertion.
+  sort_rank = {{d0, 1}, {d1, 0}, {d2, 0}, {d3, 0}};
+  view->set_sort_new(command_object(compare_command));
+  view->sort_new();
+  CPPUNIT_ASSERT(view->has_sort_new());
+  CPPUNIT_ASSERT_EQUAL(std::string("d2,d3,d0"), describe_visible(*view));
+  CPPUNIT_ASSERT(view->focus() == view->end_visible() - 1);
+
+  view->set_visible(d1);
+  CPPUNIT_ASSERT_EQUAL(std::string("d2,d3,d1,d0"), describe_visible(*view));
+  CPPUNIT_ASSERT(view->focus() == view->end_visible() - 1);
+}
+
+void
 TestView::test_sort_refuses_view_changes() {
   auto d0 = insert_download();
   auto d1 = insert_download();
