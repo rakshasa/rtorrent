@@ -401,6 +401,29 @@ TestView::test_insert_before_filtered_entries() {
 }
 
 void
+TestView::test_filter_download_lookup() {
+  core::View view;
+  view.initialize("test_view");
+  view.set_event_added(command_object(added_command));
+
+  auto d0 = make_download();
+  auto d1 = make_download();
+  CPPUNIT_ASSERT_THROW(view.filter_download(d0.get()), torrent::internal_error);
+
+  view.insert(d0);
+  view.filter_download(d0.get());
+  CPPUNIT_ASSERT_THROW(view.filter_download(d1.get()), torrent::internal_error);
+
+  view.insert(d1);
+  view.filter_download(d1.get());
+  CPPUNIT_ASSERT_EQUAL(std::string("d0,d1"), describe_visible(view));
+
+  view.filter_download(d0.get());
+  CPPUNIT_ASSERT_EQUAL(std::string("d1,d0"), describe_visible(view));
+  CPPUNIT_ASSERT_EQUAL(std::string("d0,d1"), describe(added_events));
+}
+
+void
 TestView::test_sort_refuses_view_changes() {
   auto d0 = insert_download();
   auto d1 = insert_download();
