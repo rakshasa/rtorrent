@@ -365,6 +365,29 @@ TestView::test_batch_sort_new() {
 }
 
 void
+TestView::test_insert_before_filtered_entries() {
+  auto* view = insert_view("test_view");
+  auto* d0   = insert_download();
+  auto* d1   = insert_download();
+
+  view->set_sort_current(command_object(compare_command));
+  view->set_not_visible(d1);
+  view->set_focus(view->begin_visible());
+  auto* d2 = insert_download();
+
+  CPPUNIT_ASSERT_EQUAL(std::string("d0,d2"), describe_visible(*view));
+  CPPUNIT_ASSERT_EQUAL(size_t{1}, view->size_not_visible());
+  CPPUNIT_ASSERT_EQUAL(d1, view->begin_filtered()->get());
+  CPPUNIT_ASSERT(view->focus() == view->begin_visible());
+
+  sort_rank = {{d0, 2}, {d1, 0}, {d2, 1}};
+  view->set_visible(d1);
+  CPPUNIT_ASSERT_EQUAL(std::string("d0,d2,d1"), describe_visible(*view));
+  view->sort();
+  CPPUNIT_ASSERT_EQUAL(std::string("d1,d2,d0"), describe_visible(*view));
+}
+
+void
 TestView::test_sort_refuses_view_changes() {
   auto d0 = insert_download();
   auto d1 = insert_download();
