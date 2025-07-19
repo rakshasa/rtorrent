@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <iterator>
 #include <torrent/download/download.h>
 #include <torrent/exceptions.h>
 #include <torrent/system/callbacks.h>
@@ -346,7 +347,12 @@ void
 View::filter_download(core::Download* download) {
   check_unlocked();
 
-  iterator itr = std::find_if(base_type::begin(), base_type::end(), entry_is(download));
+  auto itr = [&] {
+      if (!base_type::empty() && base_type::back().get() == download)
+        return std::prev(base_type::end());
+
+      return std::find_if(base_type::begin(), base_type::end(), entry_is(download));
+    }();
 
   if (itr == base_type::end())
     throw torrent::internal_error("View::filter_download(...) could not find download.");
