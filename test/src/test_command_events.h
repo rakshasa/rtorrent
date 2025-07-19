@@ -51,6 +51,7 @@ class TestCommandEvents : public test_fixture {
   CPPUNIT_TEST(test_stop_removes_queued_hash_check);
   CPPUNIT_TEST(test_load_resume_progress);
   CPPUNIT_TEST(test_session_load_resume_progress);
+  CPPUNIT_TEST(test_session_load_finishes_once);
   CPPUNIT_TEST(test_load_reports_failing_inserted_new);
   CPPUNIT_TEST(test_load_with_erasing_and_failing_inserted_new);
   CPPUNIT_TEST(test_factory_cancels_pending);
@@ -107,6 +108,7 @@ public:
   void test_stop_removes_queued_hash_check();
   void test_load_resume_progress();
   void test_session_load_resume_progress();
+  void test_session_load_finishes_once();
   void test_load_reports_failing_inserted_new();
   void test_load_with_erasing_and_failing_inserted_new();
 };

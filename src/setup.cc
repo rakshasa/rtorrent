@@ -163,11 +163,9 @@ load_session_torrents(const std::string& path) {
 
     auto* f = new core::DownloadFactory(control->core());
 
-    f->set_session(true);
     f->set_init_load(true);
     f->slot_finished([f](){ delete f; });
-    f->load(entries.path() + entry.s_name);
-    f->commit();
+    f->load_session(entries.path() + entry.s_name);
   }
 }
 

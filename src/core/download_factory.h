@@ -35,11 +35,12 @@ public:
   void                load_raw_data(const std::string& input);
   void                commit();
 
+  void                load_session(const std::string& path);
+
   command_list_type&         commands()     { return m_commands; }
   torrent::Object::map_type& variables()    { return m_variables; }
 
   bool                get_session() const   { return m_session; }
-  void                set_session(bool v)   { m_session = v; }
 
   void                set_edited(bool v)    { m_edited = v; }
 
@@ -56,6 +57,7 @@ public:
 
 private:
   void                receive_load();
+  void                receive_load_file();
   void                receive_loaded();
   void                receive_commit();
   void                receive_success();
