@@ -9,6 +9,7 @@
 #include <sstream>
 #include <string>
 #include <unistd.h>
+#include <cppunit/TestAssert.h>
 #include <torrent/data/download_data.h>
 #include <torrent/download_info.h>
 #include <torrent/exceptions.h>
@@ -402,6 +403,7 @@ TestCommandEvents::test_load_resume_progress() {
       auto args = torrent::Object::create_list();
       args.as_list().push_back(test.raw ? data : file.path());
       rpc::call_command(test.command, args);
+      CPPUNIT_ASSERT_MESSAGE(test.command, control->core()->download_list()->empty());
       perform_scheduled();
 
       CPPUNIT_ASSERT_EQUAL_MESSAGE(test.command, size_t{1}, control->core()->download_list()->size());
@@ -434,11 +436,8 @@ TestCommandEvents::test_session_load_resume_progress() {
   file.write_sidecar(".rtorrent", rtorrent);
 
   auto factory = new core::DownloadFactory(control->core());
-  factory->set_session(true);
   factory->slot_finished([factory]() { delete factory; });
-  factory->load(file.path());
-  factory->commit();
-  perform_scheduled();
+  factory->load_session(file.path());
 
   CPPUNIT_ASSERT_EQUAL(size_t{1}, control->core()->download_list()->size());
   auto*       download = control->core()->download_list()->begin()->get();
@@ -446,6 +445,35 @@ TestCommandEvents::test_session_load_resume_progress() {
   CPPUNIT_ASSERT_EQUAL(int64_t{0}, resume.get_key_value("bitfield"));
   CPPUNIT_ASSERT(download->file_list()->is_multi_file());
   CPPUNIT_ASSERT_EQUAL(std::string("/etc"), rpc::call_command_string("d.directory", rpc::make_target(download)));
+}
+
+void
+TestCommandEvents::test_session_load_finishes_once() {
+  TemporaryTorrent file("invalid");
+  int finished{};
+  auto load = [&finished](const std::string& path) {
+    auto* factory = new core::DownloadFactory(control->core());
+    factory->slot_finished([factory, &finished]() {
+        ++finished;
+        delete factory;
+      });
+    factory->load_session(path);
+  };
+
+  load(file.path());
+  load(file.path() + ".missing");
+  CPPUNIT_ASSERT_EQUAL(2, finished);
+  CPPUNIT_ASSERT(control->core()->download_list()->empty());
+
+  TemporaryTorrent valid(resume_torrent(-4));
+  load(valid.path());
+  load(valid.path());
+  CPPUNIT_ASSERT_EQUAL(4, finished);
+  CPPUNIT_ASSERT_EQUAL(size_t{1}, control->core()->download_list()->size());
+
+  perform_scheduled();
+  CPPUNIT_ASSERT_EQUAL(4, finished);
+  CPPUNIT_ASSERT_EQUAL(size_t{1}, control->core()->download_list()->size());
 }
 
 void

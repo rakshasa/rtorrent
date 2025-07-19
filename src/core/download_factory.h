@@ -1,6 +1,5 @@
-// The DownloadFactory class assures that loading torrents can be done
-// anywhere in the code by queueing the task. The user may change
-// settings while, or even after, the torrent is loading.
+// DownloadFactory queues ordinary loads so settings can change while
+// a torrent is loading. Session files are restored during startup.
 
 #ifndef RTORRENT_CORE_DOWNLOAD_FACTORY_H
 #define RTORRENT_CORE_DOWNLOAD_FACTORY_H
@@ -35,11 +34,14 @@ public:
   void                load_raw_data(const std::string& input);
   void                commit();
 
+  // Load and commit a local session file synchronously. The finished slot
+  // may delete the factory even when reading the file fails.
+  void                load_session(const std::string& path);
+
   command_list_type&         commands()     { return m_commands; }
   torrent::Object::map_type& variables()    { return m_variables; }
 
   bool                get_session() const   { return m_session; }
-  void                set_session(bool v)   { m_session = v; }
 
   void                set_edited(bool v)    { m_edited = v; }
 
@@ -56,6 +58,7 @@ public:
 
 private:
   void                receive_load();
+  void                receive_load_file();
   void                receive_loaded();
   void                receive_commit();
   void                receive_success();
