@@ -25,6 +25,7 @@
 #include "core/dht_manager.h"
 #include "core/download.h"
 #include "core/manager.h"
+#include "core/view_manager.h"
 #include "display/canvas.h"
 #include "display/window.h"
 #include "display/manager.h"
@@ -477,12 +478,13 @@ main(int argc, char** argv) {
     torrent::net_thread::http_stack()->set_user_agent(USER_AGENT);
     torrent::runtime::initialize_network();
 
-    // Load session torrents and perform scheduled tasks to ensure session torrents are loaded
-    // before arg torrents.
     control->dht_manager()->set_auto_if_untouched_and_has_session();
     control->dht_manager()->load_dht_cache();
 
+    control->view_manager()->disable_sorting();
     load_session_torrents(session_thread::manager()->path());
+    control->view_manager()->enable_sorting();
+
     load_arg_torrents(argv + firstArg, argv + argc);
 
     // Make sure we update the display before any scheduled tasks can run, so that loading of
