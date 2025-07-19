@@ -343,7 +343,10 @@ void
 View::filter_download(core::Download* download) {
   check_unlocked();
 
-  iterator itr = std::find_if(base_type::begin(), base_type::end(), entry_is(download));
+  // DownloadList appends to every view before filtering a new download.
+  auto itr = !base_type::empty() && base_type::back().get() == download
+    ? base_type::end() - 1
+    : std::find_if(base_type::begin(), base_type::end(), entry_is(download));
 
   if (itr == base_type::end())
     throw torrent::internal_error("View::filter_download(...) could not find download.");
