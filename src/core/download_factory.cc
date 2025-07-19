@@ -128,6 +128,15 @@ DownloadFactory::commit() {
 }
 
 void
+DownloadFactory::load_session(const std::string& path) {
+  m_uri      = path;
+  m_session  = true;
+  m_commited = true;
+
+  receive_load_file();
+}
+
+void
 DownloadFactory::receive_load() {
   if (m_stream)
     throw torrent::internal_error("DownloadFactory::load*() called on an object with m_stream != NULL");
@@ -155,6 +164,11 @@ DownloadFactory::receive_load() {
     return;
   }
 
+  receive_load_file();
+}
+
+void
+DownloadFactory::receive_load_file() {
   std::fstream stream(expand_path(m_uri).c_str(), std::ios::in | std::ios::binary);
 
   if (!stream.is_open())
