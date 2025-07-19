@@ -400,7 +400,7 @@ inline void
 View::insert_visible(const std::shared_ptr<Download>& d) {
   auto itr = end_visible();
 
-  if (!m_sorting_disabled)
+  if (!m_sorting_disabled && !m_sortNew.is_empty())
     itr = std::find_if(begin_visible(), end_visible(), [this, &d](const auto& d2) { return view_downloads_compare(m_sortNew)(d, d2); });
 
   m_size++;
