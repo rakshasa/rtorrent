@@ -54,6 +54,7 @@ public:
   void                clear();
 
   void                session_save();
+  void                session_save_or_throw();
 
   iterator            find(const torrent::HashString& hash);
 

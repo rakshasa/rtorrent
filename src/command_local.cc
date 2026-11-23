@@ -127,7 +127,7 @@ initialize_command_local() {
   CMD_ANY_VALUE_V ("session.umask.set",               [](auto, auto& value) { return session_thread::manager()->set_umask(value); });
   CMD_VAR_BOOL    ("session.on_completion",           true);
 
-  CMD_ANY_V       ("session.save",                    [dList](auto, auto)   { return dList->session_save(); });
+  CMD_ANY_V       ("session.save",                    [dList](auto, auto)   { return dList->session_save_or_throw(); });
 
   CMD_ANY         ("magnet.path",                     [](auto, auto)        { return control->core()->magnet_path(); });
   CMD_ANY_STRING_V("magnet.path.set",                 [](auto, auto& str)   { return control->core()->set_magnet_path(str); });

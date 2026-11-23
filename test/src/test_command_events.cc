@@ -30,6 +30,7 @@
 #include "display/window.h"
 #include "globals.h"
 #include "rpc/parse_commands.h"
+#include "session/session_manager.h"
 #include "session/thread_session.h"
 #include "ui/root.h"
 #include "utils/functional.h"
@@ -660,6 +661,36 @@ TestCommandEvents::test_ui_command_from_closed_event_during_cleanup() {
   CPPUNIT_ASSERT_EQUAL(1, closed_events);
   CPPUNIT_ASSERT_EQUAL(3, refused);
   CPPUNIT_ASSERT(control->core()->download_list()->empty());
+}
+
+void
+TestCommandEvents::test_save_from_closed_event_during_cleanup() {
+  control->view_manager()->insert("active");
+
+  for (const char* command : {"d.save_resume", "d.save_full_session", "session.save"}) {
+    auto downloads = insert_downloads(0, missing_file, nullptr, 0, 2);
+    for (auto download : downloads) {
+      download->bencode()->insert_key("libtorrent_resume", torrent::Object::create_map());
+      download->download()->open();
+    }
+
+    CPPUNIT_ASSERT_NO_THROW(rpc::call_command(command, torrent::Object(), rpc::make_target(downloads[0])));
+    session_thread::manager()->set_path("/tmp");
+    CPPUNIT_ASSERT_THROW(rpc::call_command(command, torrent::Object(), rpc::make_target(downloads[0])), torrent::input_error);
+    int attempts = 0;
+    closed_action = [command, &attempts](core::Download* download) {
+      attempts++;
+      rpc::call_command(command, torrent::Object(), rpc::make_target(download));
+    };
+    control->core()->download_list()->clear();
+    closed_action = {};
+    CPPUNIT_ASSERT_EQUAL(2, attempts);
+    CPPUNIT_ASSERT(control->core()->download_list()->empty());
+    torrent::DList remaining;
+    torrent::download_list(remaining);
+    CPPUNIT_ASSERT(remaining.empty());
+    session_thread::manager()->set_path("");
+  }
 }
 
 void
