@@ -89,6 +89,15 @@ DownloadList::session_save() {
   control->ui()->save_input_history();
 }
 
+void
+DownloadList::session_save_or_throw() {
+  for (auto& download : *this)
+    session_thread::manager()->save_resume_download_or_throw(download.get());
+
+  control->dht_manager()->save_dht_cache();
+  control->ui()->save_input_history();
+}
+
 size_t
 DownloadListHash::operator()(const torrent::HashString& hash) const {
   return std::hash<std::string_view>{}(std::string_view(hash.data(), hash.size()));
