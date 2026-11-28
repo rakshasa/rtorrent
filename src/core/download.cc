@@ -58,9 +58,17 @@ Download::connection_list_size() const {
 
 void
 Download::receive_tracker_msg(std::string msg) {
-  if (msg.empty())
-    m_message = "";
-  else
+  if (msg.empty()) {
+    m_message.clear();
+    return;
+  }
+
+  const auto working_tracker = m_download.c_tracker_controller().c_find_if([](const auto& tracker) {
+      const auto state = tracker.state();
+      return tracker.type() != torrent::TRACKER_DHT && state.is_in_use() && state.failed_counter() == 0;
+    });
+
+  if (!working_tracker.is_valid())
     m_message = "Tracker: [" + msg + "]";
 }
 

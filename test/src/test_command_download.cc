@@ -4,7 +4,11 @@
 
 #include <torrent/download.h>
 #include <torrent/object.h>
+#include <torrent/runtime/network_manager.h>
 #include <torrent/torrent.h>
+#include <torrent/tracker/dht_controller.h>
+#include <torrent/tracker/tracker.h>
+#include <torrent/utils/functional.h>
 #include <torrent/utils/string_manip.h>
 
 #include "control.h"
@@ -16,13 +20,35 @@ CPPUNIT_TEST_SUITE_REGISTRATION(TestCommandDownload);
 
 void initialize_command_download();
 
+class TrackerTest {
+public:
+  static void receive_success(core::Download* download, const torrent::tracker::Tracker& tracker);
+  static void receive_failure(core::Download* download, const torrent::tracker::Tracker& tracker);
+};
+
+void
+TrackerTest::receive_success(core::Download* download, const torrent::tracker::Tracker& tracker) {
+  tracker.lock_and_call_state([](const auto& state) {
+      const_cast<torrent::tracker::TrackerState&>(state).add_success_request(1s);
+    });
+  torrent::utils::slot_list_call(download->info()->signal_tracker_success());
+}
+
+void
+TrackerTest::receive_failure(core::Download* download, const torrent::tracker::Tracker& tracker) {
+  tracker.lock_and_call_state([](const auto& state) {
+      const_cast<torrent::tracker::TrackerState&>(state).add_failed_request(1s);
+    });
+  torrent::utils::slot_list_call(download->info()->signal_tracker_failed(), std::string("offline"));
+}
+
 namespace {
 
 // Valid UTF-8 with a carriage return and a C0 control character.
 const std::string control_name = "cr\r ctl\x01 \xc3\xa9.bin";
 
 core::Download*
-insert_download(core::DownloadList* list, const std::string& name) {
+insert_download(core::DownloadList* list, const std::string& name, const char* announce = nullptr) {
   torrent::Object info = torrent::Object::create_map();
   info.insert_key("name", name);
   info.insert_key("length", int64_t{16});
@@ -31,6 +57,9 @@ insert_download(core::DownloadList* list, const std::string& name) {
 
   auto* object = new torrent::Object(torrent::Object::create_map());
   object->insert_key("info", info);
+
+  if (announce != nullptr)
+    object->insert_key("announce", announce);
 
   auto* download = new core::Download(torrent::download_add(object, 0));
   list->insert(download);
@@ -96,4 +125,61 @@ TestCommandDownload::test_name_or_as_binary() {
   auto result = call_d("d.name.or_as_binary", download);
   CPPUNIT_ASSERT_EQUAL(control_name, result.as_string());
   CPPUNIT_ASSERT_EQUAL(torrent::Object::flag_as_binary, result.flags());
+}
+
+void
+TestCommandDownload::test_tracker_message_follows_enabled_tracker_results() {
+  auto* download = insert_download(&m_list, "tracker-message.bin");
+  auto trackers = download->tracker_controller();
+  trackers.add_extra_tracker(1, "http://127.0.0.1/first/announce");
+  trackers.add_extra_tracker(2, "http://127.0.0.1/second/announce");
+  trackers.add_extra_tracker(3, "http://127.0.0.1/third/announce");
+
+  const auto first = trackers.find_if([](const auto& tracker) { return tracker.group() == 1; });
+  auto second = trackers.find_if([](const auto& tracker) { return tracker.group() == 2; });
+  CPPUNIT_ASSERT(first.is_valid());
+  CPPUNIT_ASSERT(second.is_valid());
+
+  TrackerTest::receive_failure(download, first);
+  CPPUNIT_ASSERT_EQUAL(std::string("Tracker: [offline]"), call_d("d.message", download).as_string());
+
+  TrackerTest::receive_success(download, second);
+  CPPUNIT_ASSERT_EQUAL(std::string(), call_d("d.message", download).as_string());
+
+  download->set_message("Existing status");
+  TrackerTest::receive_failure(download, first);
+  CPPUNIT_ASSERT_EQUAL(std::string("Existing status"), call_d("d.message", download).as_string());
+
+  second.disable();
+  TrackerTest::receive_failure(download, first);
+  CPPUNIT_ASSERT_EQUAL(std::string("Tracker: [offline]"), call_d("d.message", download).as_string());
+
+  TrackerTest::receive_success(download, second);
+  CPPUNIT_ASSERT_EQUAL(std::string(), call_d("d.message", download).as_string());
+
+  second.enable();
+  TrackerTest::receive_success(download, second);
+  CPPUNIT_ASSERT_EQUAL(std::string(), call_d("d.message", download).as_string());
+  TrackerTest::receive_failure(download, second);
+  CPPUNIT_ASSERT_EQUAL(std::string("Tracker: [offline]"), call_d("d.message", download).as_string());
+}
+
+void
+TestCommandDownload::test_tracker_message_reports_failure_with_dht_success() {
+  torrent::runtime::network_manager()->dht_controller()->initialize(torrent::Object::create_map());
+
+  auto* download = insert_download(&m_list, "tracker-message-dht.bin", "http://127.0.0.1/only/announce");
+  auto trackers = download->tracker_controller();
+
+  const auto http = trackers.find_if([](const auto& tracker) { return tracker.type() == torrent::TRACKER_HTTP; });
+  const auto dht  = trackers.find_if([](const auto& tracker) { return tracker.type() == torrent::TRACKER_DHT; });
+  CPPUNIT_ASSERT_EQUAL(uint32_t{2}, trackers.size());
+  CPPUNIT_ASSERT(http.is_valid());
+  CPPUNIT_ASSERT(dht.is_valid());
+
+  TrackerTest::receive_success(download, dht);
+  CPPUNIT_ASSERT(dht.state().is_in_use());
+
+  TrackerTest::receive_failure(download, http);
+  CPPUNIT_ASSERT_EQUAL(std::string("Tracker: [offline]"), call_d("d.message", download).as_string());
 }
