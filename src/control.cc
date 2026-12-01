@@ -130,6 +130,10 @@ Control::is_shutdown_completed() {
   if (torrent::net_thread::http_stack()->size() != 0 || !core()->http_queue()->empty())
     return false;
 
+  // HTTP requests have been cleared by now, so don't wait for UDP trackers to run out their retries.
+  if (m_clear_requests_count >= 2)
+    return true;
+
   return core()->is_download_shutdown_completed();
 }
 
