@@ -301,6 +301,7 @@ TestCommandEvents::setUp() {
     CMD2_DL("event.download.closed", &cmd_closed);
     CMD2_DL("event.download.opened", &cmd_opened);
     CMD2_DL("event.download.hash_queued", &cmd_queued);
+    CMD2_DL("event.download.inserted_new", &cmd_event);
     CMD2_DL("test.command_events.failing_event", &cmd_failing_event);
   }
 
@@ -386,6 +387,45 @@ TestCommandEvents::test_session_load_resume_progress() {
   CPPUNIT_ASSERT_EQUAL(size_t{1}, control->core()->download_list()->size());
   const auto& resume = control->core()->download_list()->begin()->get()->bencode()->get_key("libtorrent_resume");
   CPPUNIT_ASSERT_EQUAL(int64_t{0}, resume.get_key_value("bitfield"));
+}
+
+void
+TestCommandEvents::test_load_reports_failing_inserted_new() {
+  TemporaryTorrent file(resume_torrent(-4));
+  auto args = torrent::Object::create_list();
+  args.as_list().push_back(file.path());
+
+  event_action = [](core::Download*) { throw torrent::input_error("controlled inserted_new failure"); };
+  torrent::log_open_output("test_events_log", [](const char* data, size_t size, int) { captured_log.append(data, size); });
+  torrent::log_add_group_output(torrent::LOG_ERRORS, "test_events_log");
+
+  rpc::call_command("load.normal", args);
+  perform_scheduled();
+
+  CPPUNIT_ASSERT_EQUAL(size_t{1}, control->core()->download_list()->size());
+  auto download = control->core()->download_list()->begin()->get();
+  std::string message = "Download not saved, event action failed: controlled inserted_new failure";
+  CPPUNIT_ASSERT_EQUAL(message, download->message());
+  CPPUNIT_ASSERT_MESSAGE(captured_log, captured_log.find(rpc::call_command_string("d.hash", rpc::make_target(download)) + " : " + message) != std::string::npos);
+}
+
+void
+TestCommandEvents::test_load_with_erasing_and_failing_inserted_new() {
+  TemporaryTorrent file(resume_torrent(-4));
+  auto args = torrent::Object::create_list();
+  args.as_list().push_back(file.path());
+
+  event_action = [](core::Download* download) {
+    control->core()->download_list()->erase_ptr(download);
+    throw torrent::input_error("controlled inserted_new failure");
+  };
+
+  rpc::call_command("load.normal", args);
+  perform_scheduled();
+
+  CPPUNIT_ASSERT_EQUAL(std::string("resume-test"), handled);
+  CPPUNIT_ASSERT_EQUAL(size_t{0}, control->core()->download_list()->size());
+  CPPUNIT_ASSERT_EQUAL(std::string("Download event action failed: controlled inserted_new failure"), control->core()->log_important()->back().message);
 }
 
 void
