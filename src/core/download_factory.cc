@@ -375,8 +375,25 @@ DownloadFactory::receive_success() {
     if (!m_session)
        rpc::call_command("d.state.set", (int64_t)m_start, rpc::make_target(download));
 
-    rpc::commands.call_catch(m_session ? "event.download.inserted_session" : "event.download.inserted_new",
-                             rpc::make_target(download), torrent::Object(), "Download event action failed: ");
+    if (m_session) {
+      rpc::commands.call_catch("event.download.inserted_session", rpc::make_target(download), torrent::Object(), "Download event action failed: ");
+
+    } else {
+      try {
+        rpc::call_command("event.download.inserted_new", torrent::Object(), rpc::make_target(download));
+
+      } catch (const torrent::input_error& e) {
+        if (lifetime.expired()) {
+          m_manager->push_log_std("Download event action failed: " + std::string(e.what()));
+
+        } else {
+          std::string msg = "Download not saved, event action failed: " + std::string(e.what());
+
+          lt_log_print_info(torrent::LOG_ERRORS, download->info(), "%s", msg.c_str());
+          download->set_message(msg);
+        }
+      }
+    }
 
   } catch (torrent::input_error& e) {
     std::string msg = "Command on torrent creation failed: " + std::string(e.what());
