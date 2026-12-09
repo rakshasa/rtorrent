@@ -55,6 +55,12 @@ before acting on it.
 Prefer this one wherever an unresolvable path means the command should not run
 at all, such as a single `execute` on `event.download.finished`.
 
-Note that a download only has a file list once it has been opened, so
-`d.base_path` and `f.frozen_path` are empty at `event.download.inserted` time
-and their `.realpath` variants resolve nothing.
+Before a download has a file list, `d.base_path` uses the download directory
+and sanitized name as if it were a single-file torrent. The eventual path may
+be different once the metadata is available.
+
+`d.directory.set` rejects empty paths, protected system directories and their
+contents, the home directory, and the session, magnet and default download
+directories and their parents. Existing path components are resolved, including
+symlinks. `d.directory.base.set` remains an explicit override; scripts that
+delete data must still check the path themselves.
