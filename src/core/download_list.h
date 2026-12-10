@@ -5,7 +5,7 @@
 #include <iosfwd>
 #include <memory>
 #include <string>
-#include <torrent/utils/linked_unordered_set.h>
+#include <torrent/container/linked_unordered_set.h>
 
 namespace torrent {
   class HashString;
@@ -35,9 +35,9 @@ struct DownloadListEqual {
 // some action to be taken when the torrent changes states. Don't
 // change the states from outside of core.
 
-class DownloadList : private torrent::utils::linked_unordered_set<std::shared_ptr<Download>, DownloadListHash, DownloadListEqual> {
+class DownloadList : private torrent::container::linked_unordered_set<std::shared_ptr<Download>, DownloadListHash, DownloadListEqual> {
 public:
-  using base_type  = torrent::utils::linked_unordered_set<std::shared_ptr<Download>, DownloadListHash, DownloadListEqual>;
+  using base_type  = torrent::container::linked_unordered_set<std::shared_ptr<Download>, DownloadListHash, DownloadListEqual>;
   using value_type = std::shared_ptr<Download>;
 
   using base_type::iterator;

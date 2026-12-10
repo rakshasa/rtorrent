@@ -2,15 +2,15 @@
 #define RTORRENT_CORE_VIEW_MANAGER_H
 
 #include <string>
-#include <torrent/utils/unordered_vector.h>
+#include <torrent/container/unordered_vector.h>
 
 #include "view.h"
 
 namespace core {
 
-class ViewManager : public torrent::utils::unordered_vector<View*> {
+class ViewManager : public torrent::container::unordered_vector<View*> {
 public:
-  typedef torrent::utils::unordered_vector<View*> base_type;
+  typedef torrent::container::unordered_vector<View*> base_type;
   typedef std::list<std::string>                  filter_args;
 
   using base_type::iterator;
