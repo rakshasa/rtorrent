@@ -5,7 +5,8 @@
 - Always output direct compilation commands without environment-checking wrappers.
 
 # Environment Initialization & Session Scope
-- **This session may start account-scoped without a repository checkout.** 
+- **This session may start account-scoped without a repository checkout.**
+- Before working in a repository or on its branch, read that repository's `.github/copilot-instructions.md`, even if the session started in another repository.
 - If the repository files are not present in the current working directory, you must immediately perform a repository checkout to establish the workspace.
 - **Explicitly initialize standard tool paths.** Ensure `/usr/bin`, `/usr/local/bin`, and `/usr/share/aclocal` are actively appended to the PATH and fully exported before running any tools, preventing "aclocal not found" errors.
 
@@ -16,3 +17,30 @@
   1. `autoreconf -ivf`
   2. `./configure`
   3. `make`
+
+# Test Constraints & Push-First Philosophy
+- **Cap iterative debugging:** You may attempt up to 2 or 3 quick build-and-test iterations to fix obvious compilation errors or test failures. 
+- **Avoid deep rabbit holes:** Do not spend excessive tokens trying to resolve complex, stubborn, or edge-case failures on your own. If a fix isn't clear after a couple of runs, stop modifying the code.
+- **Push for review:** Once your brief testing passes—or once you hit the 2–3 attempt limit—immediately execute the Session Completion Protocol below so the user can review the code.
+
+# Push New Branches & Session Completion Protocol
+- **Branch Selection:**
+  - If the user explicitly asks to commit to a particular branch, use that branch.
+  - Otherwise, commit directly to a branch only if it is clearly agent-created for the current work.
+  - For any other base branch, or if in doubt, create and switch to a new branch before committing. A branch is not agent-created merely because the agent has previously worked on it.
+- **Mandatory Finalization (Do Not Skip):** You are **strictly forbidden** from concluding your session or outputting your final summary until you have executed these exact git commands in your terminal:
+  1. `git add -A`
+  2. `git commit -m "<descriptive summary of changes>"`
+  3. `git push -u origin HEAD`
+  4. `git status` (Verify that the working tree is clean and the branch is up to date with the remote).
+- **Zero-Artifact Rule:** Never leave uncommitted changes, local-only branches, or unpushed commits sitting in the agent session. Your final message to the user must include the exact name of the pushed branch and the commit hash.
+
+# C++ Code Style & Header Structure
+- **Match existing repository conventions strictly:** Before writing or refactoring any header or source file, inspect existing files in the repository for macro guards, typedef ordering, naming conventions, and comment blocks, and mirror them verbatim.
+- **Separate declarations from definitions:** Inside a `class` or `struct` declaration, include ONLY member function declarations. NEVER write inline function bodies inside the class declaration.
+- **Out-of-line inline definitions:** Place ALL `inline` member function definitions at the bottom of the header file, outside the class body, explicitly prefixed with `inline`.
+- **Preserve whitespace and alignment:** In classes, align member names and function names to column 22 by default, using a later column if needed for longer types. Align `=` in adjacent assignments and declarations.
+- **Align after code generation:** After writing code, make a separate alignment pass over the changed declarations and assignments before finalizing.
+- **Make control flow convey intent:** Prefer an unbraced `if` with a single `return` over wrapping the rest of a function in `else`, including for `if constexpr` when valid. If a multi-line `if` handles an exceptional case, follow it with the usual path outside an `else`, so the usual path is clear. Do not complicate control flow merely to emphasize this distinction.
+- **Make local types clear:** Prefer `auto&` and `auto*` when declaring references and pointers to make their use visible. Spell out simple scalar types such as `bool` and `int` instead of using `auto`.
+- **Brace nested control statements:** When an `if`, `for`, or similar control statement contains another control statement as its only body, brace the outer body.
