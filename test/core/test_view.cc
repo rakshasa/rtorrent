@@ -74,7 +74,7 @@ new_download() {
   object->insert_key("info", info);
   object->insert_key("rtorrent", torrent::Object::create_map());
 
-  auto download = new core::Download(torrent::runtime::download_manager()->add(std::unique_ptr<torrent::Object>(object), 0));
+  auto download = new core::Download(torrent::runtime::download_manager()->add_new(std::unique_ptr<torrent::Object>(object), 0));
   test_downloads.push_back(download);
 
   return download;

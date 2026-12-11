@@ -207,7 +207,7 @@ insert_downloads(int64_t state, const std::string& tied_to_file, core::DownloadL
     object->insert_key("info", info);
     object->insert_key("rtorrent", rtorrent);
 
-    auto download = new core::Download(torrent::runtime::download_manager()->add(std::unique_ptr<torrent::Object>(object), 0));
+    auto download = new core::Download(torrent::runtime::download_manager()->add_new(std::unique_ptr<torrent::Object>(object), 0));
     list->insert(download);
     downloads.push_back(download);
   }

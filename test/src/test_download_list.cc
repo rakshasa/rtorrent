@@ -33,7 +33,7 @@ new_download(const std::string& name) {
   auto* object = new torrent::Object(torrent::Object::create_map());
   object->insert_key("info", info);
 
-  return new core::Download(torrent::runtime::download_manager()->add(std::unique_ptr<torrent::Object>(object), 0));
+  return new core::Download(torrent::runtime::download_manager()->add_new(std::unique_ptr<torrent::Object>(object), 0));
 }
 
 static core::Download*
