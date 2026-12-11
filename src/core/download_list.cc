@@ -3,6 +3,7 @@
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <string_view>
 #include <vector>
 #include <torrent/data/file.h>
@@ -12,7 +13,7 @@
 #include <torrent/hash_string.h>
 #include <torrent/object.h>
 #include <torrent/object_stream.h>
-#include <torrent/torrent.h>
+#include <torrent/runtime/download_manager.h>
 #include <torrent/utils/log.h>
 #include <torrent/utils/string_manip.h>
 
@@ -73,7 +74,7 @@ DownloadList::clear() {
   while (!empty()) {
     auto download = base_type::pop_back();
 
-    torrent::download_remove(*download->download());
+    torrent::runtime::download_manager()->remove(*download->download());
   }
 
   if (error_count > 0)
@@ -153,13 +154,12 @@ DownloadList::create(torrent::Object* obj, uint32_t tracker_key, bool printLog, 
   torrent::Download download;
 
   try {
-    download = is_session ? torrent::download_add_session(obj, tracker_key) : torrent::download_add(obj, tracker_key);
+    auto* downloads = torrent::runtime::download_manager();
+    download = is_session ? downloads->add_session(std::unique_ptr<torrent::Object>(obj), tracker_key) : downloads->add(std::unique_ptr<torrent::Object>(obj), tracker_key);
 
   } catch (torrent::local_error& e) {
     if (printLog)
       lt_log_print(torrent::LOG_TORRENT_EVENTS, "download_list : could not create download : %s", e.what());
-
-    delete obj;
 
     return NULL;
   }
@@ -171,7 +171,7 @@ DownloadList::create(torrent::Object* obj, uint32_t tracker_key, bool printLog, 
 
 Download*
 DownloadList::create(std::istream* str, uint32_t tracker_key, bool printLog, bool is_session) {
-  torrent::Object* object = new torrent::Object;
+  auto object = std::make_unique<torrent::Object>();
   torrent::Download download;
 
   try {
@@ -180,19 +180,16 @@ DownloadList::create(std::istream* str, uint32_t tracker_key, bool printLog, boo
     // Don't throw input_error from here as gcc-3.3.5 produces bad
     // code.
     if (str->fail()) {
-      delete object;
-
       if (printLog)
         lt_log_print(torrent::LOG_TORRENT_EVENTS, "download_list : could not create download : invalid or incomplete bencode data");
 
       return NULL;
     }
 
-    download = is_session ? torrent::download_add_session(object, tracker_key) : torrent::download_add(object, tracker_key);
+    auto* downloads = torrent::runtime::download_manager();
+    download = is_session ? downloads->add_session(std::move(object), tracker_key) : downloads->add(std::move(object), tracker_key);
 
   } catch (torrent::local_error& e) {
-    delete object;
-
     if (printLog)
       lt_log_print(torrent::LOG_TORRENT_EVENTS, "download_list : could not create download : %s", e.what());
 
@@ -299,7 +296,7 @@ DownloadList::erase(iterator itr) {
   auto download = *itr;
   auto next     = base_type::erase(itr);
 
-  torrent::download_remove(*download->download());
+  torrent::runtime::download_manager()->remove(*download->download());
 
   return next;
 }

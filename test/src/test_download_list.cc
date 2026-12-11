@@ -3,6 +3,7 @@
 #include "test/src/test_download_list.h"
 
 #include <cstdio>
+#include <memory>
 #include <sstream>
 #include <torrent/download.h>
 #include <torrent/download_info.h>
@@ -10,6 +11,7 @@
 #include <torrent/hash_string.h>
 #include <torrent/object.h>
 #include <torrent/object_stream.h>
+#include <torrent/runtime/download_manager.h>
 #include <torrent/torrent.h>
 #include <vector>
 
@@ -31,7 +33,7 @@ new_download(const std::string& name) {
   auto* object = new torrent::Object(torrent::Object::create_map());
   object->insert_key("info", info);
 
-  return new core::Download(torrent::download_add(object, 0));
+  return new core::Download(torrent::runtime::download_manager()->add(std::unique_ptr<torrent::Object>(object), 0));
 }
 
 static core::Download*
@@ -152,7 +154,7 @@ TestDownloadList::test_meta_download_session() {
   auto download = m_list.create(new torrent::Object(object), 0, false, true);
   CPPUNIT_ASSERT(download != nullptr);
   CPPUNIT_ASSERT(download->info()->is_meta_download());
-  torrent::download_remove(*download->download());
+  torrent::runtime::download_manager()->remove(*download->download());
   delete download;
 
   std::stringstream external;
@@ -164,6 +166,6 @@ TestDownloadList::test_meta_download_session() {
   download = m_list.create(&session, 0, false, true);
   CPPUNIT_ASSERT(download != nullptr);
   CPPUNIT_ASSERT(download->info()->is_meta_download());
-  torrent::download_remove(*download->download());
+  torrent::runtime::download_manager()->remove(*download->download());
   delete download;
 }

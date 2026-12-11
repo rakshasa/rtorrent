@@ -5,12 +5,14 @@
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <unistd.h>
 #include <vector>
 #include <torrent/data/download_data.h>
 #include <torrent/exceptions.h>
 #include <torrent/object.h>
+#include <torrent/runtime/download_manager.h>
 #include <torrent/system/scheduler.h>
 #include <torrent/system/thread.h>
 #include <torrent/torrent.h>
@@ -89,7 +91,7 @@ new_download() {
   object->insert_key("info", info);
   object->insert_key("rtorrent", rtorrent);
 
-  return new core::Download(torrent::download_add(object, 0));
+  return new core::Download(torrent::runtime::download_manager()->add(std::unique_ptr<torrent::Object>(object), 0));
 }
 
 void

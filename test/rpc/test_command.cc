@@ -3,9 +3,11 @@
 #include "test/rpc/test_command.h"
 
 #include <cstring>
+#include <memory>
 #include <string>
 #include <torrent/exceptions.h>
 #include <torrent/object.h>
+#include <torrent/runtime/download_manager.h>
 #include <torrent/torrent.h>
 
 #include "command_helpers.h"
@@ -35,7 +37,7 @@ insert_download(const std::string& name) {
   auto object = new torrent::Object(torrent::Object::create_map());
   object->insert_key("info", info);
 
-  auto download = new core::Download(torrent::download_add(object, 0));
+  auto download = new core::Download(torrent::runtime::download_manager()->add(std::unique_ptr<torrent::Object>(object), 0));
   control->core()->download_list()->insert(download);
 
   return download;
@@ -64,7 +66,7 @@ void
 TestCommand::setUp() {
   test_fixture::setUp();
 
-  // torrent::download_add() opens a socket through the mocked fd functions,
+  // DownloadManager::add() opens a socket through the mocked fd functions,
   // and DownloadList::erase() needs the session manager.
   mock_redirect_defaults();
 

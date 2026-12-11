@@ -5,6 +5,7 @@
 #include <fstream>
 #include <functional>
 #include <map>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <unistd.h>
@@ -13,6 +14,7 @@
 #include <torrent/exceptions.h>
 #include <torrent/object.h>
 #include <torrent/object_stream.h>
+#include <torrent/runtime/download_manager.h>
 #include <torrent/torrent.h>
 #include <torrent/system/scheduler.h>
 #include <torrent/utils/log.h>
@@ -205,7 +207,7 @@ insert_downloads(int64_t state, const std::string& tied_to_file, core::DownloadL
     object->insert_key("info", info);
     object->insert_key("rtorrent", rtorrent);
 
-    auto download = new core::Download(torrent::download_add(object, 0));
+    auto download = new core::Download(torrent::runtime::download_manager()->add(std::unique_ptr<torrent::Object>(object), 0));
     list->insert(download);
     downloads.push_back(download);
   }
@@ -727,7 +729,7 @@ TestCommandEvents::test_save_from_closed_event_during_cleanup() {
     CPPUNIT_ASSERT_EQUAL(2, attempts);
     CPPUNIT_ASSERT(control->core()->download_list()->empty());
     torrent::DList remaining;
-    torrent::download_list(remaining);
+    torrent::runtime::download_manager()->list(remaining);
     CPPUNIT_ASSERT(remaining.empty());
     session_thread::manager()->set_path("");
   }
@@ -775,7 +777,7 @@ TestCommandEvents::test_clear_keeps_downloads_for_handlers() {
   control->core()->download_list()->clear();
 
   torrent::DList remaining;
-  torrent::download_list(remaining);
+  torrent::runtime::download_manager()->list(remaining);
 
   CPPUNIT_ASSERT(remaining.empty());
   CPPUNIT_ASSERT_EQUAL(size_t(5), size);
