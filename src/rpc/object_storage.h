@@ -8,7 +8,7 @@
 #include <cstring>
 #include <unordered_map>
 #include <torrent/object.h>
-#include <torrent/container/unordered_vector.h>
+#include <torrent/ext/unordered_vector.h>
 
 #include "command.h"
 #include "fixed_key.h"
@@ -25,8 +25,8 @@ typedef std::unordered_map<fixed_key_type<64>, object_storage_node, hash_fixed_k
 class object_storage : private object_storage_base_type {
 public:
   // Should really change rlookup_type into a set with pair values.
-  typedef object_storage_base_type                                                         base_type;
-  typedef std::map<std::string, torrent::container::unordered_vector<base_type::value_type*> > rlookup_type;
+  typedef object_storage_base_type                                                      base_type;
+  typedef std::map<std::string, torrent::ext::unordered_vector<base_type::value_type*> > rlookup_type;
 
   using base_type::key_type;
   using base_type::value_type;

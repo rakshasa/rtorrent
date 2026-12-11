@@ -10,11 +10,11 @@
 #include <torrent/torrent.h>
 #include <torrent/exceptions.h>
 #include <torrent/data/chunk_utils.h>
+#include <torrent/ext/chrono.h>
 #include <torrent/net/fd.h>
 #include <torrent/net/http_stack.h>
 #include <torrent/runtime/memory_manager.h>
 #include <torrent/runtime/runtime.h>
-#include <torrent/utils/chrono.h>
 #include <torrent/utils/log.h>
 
 #ifdef HAVE_BACKTRACE
@@ -104,10 +104,10 @@ main(int argc, char** argv) {
     setlocale(LC_ALL, "");
 
     auto random_seed = []() -> unsigned int {
-        auto current_time = torrent::utils::time_since_epoch();
+        auto current_time = torrent::ext::time_since_epoch();
 
         return (getpid() << 16) ^ getppid() ^
-          torrent::utils::cast_seconds(current_time).count() ^ current_time.count();
+          torrent::ext::cast_seconds(current_time).count() ^ current_time.count();
       }();
 
     srandom(random_seed);
