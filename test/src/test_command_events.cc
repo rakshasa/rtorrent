@@ -4,6 +4,7 @@
 
 #include <fstream>
 #include <functional>
+#include <list>
 #include <map>
 #include <memory>
 #include <sstream>
@@ -728,7 +729,7 @@ TestCommandEvents::test_save_from_closed_event_during_cleanup() {
     closed_action = {};
     CPPUNIT_ASSERT_EQUAL(2, attempts);
     CPPUNIT_ASSERT(control->core()->download_list()->empty());
-    torrent::DList remaining;
+    std::list<torrent::Download> remaining;
     torrent::runtime::download_manager()->list(remaining);
     CPPUNIT_ASSERT(remaining.empty());
     session_thread::manager()->set_path("");
@@ -776,7 +777,7 @@ TestCommandEvents::test_clear_keeps_downloads_for_handlers() {
 
   control->core()->download_list()->clear();
 
-  torrent::DList remaining;
+  std::list<torrent::Download> remaining;
   torrent::runtime::download_manager()->list(remaining);
 
   CPPUNIT_ASSERT(remaining.empty());
