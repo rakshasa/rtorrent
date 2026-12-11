@@ -13,6 +13,7 @@
 #include <torrent/ext/chrono.h>
 #include <torrent/net/fd.h>
 #include <torrent/net/http_stack.h>
+#include <torrent/runtime/download_manager.h>
 #include <torrent/runtime/memory_manager.h>
 #include <torrent/runtime/runtime.h>
 #include <torrent/utils/log.h>
@@ -585,7 +586,7 @@ handle_sigbus(int signum, siginfo_t* sa, [[maybe_unused]] void* ptr) {
 
   // New code for finding the location of the SIGBUS signal, and using
   // that to figure out how to recover.
-  torrent::chunk_info_result result = torrent::chunk_list_address_info(sa->si_addr);
+  torrent::chunk_info_result result = torrent::runtime::download_manager()->find_with_chunk_address(sa->si_addr);
 
   if (!result.download.is_valid()) {
     output << "The fault address is not part of any chunk." << std::endl;
