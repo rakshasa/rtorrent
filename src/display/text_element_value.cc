@@ -4,7 +4,7 @@
 
 #include <ctime>
 
-#include <torrent/utils/chrono.h>
+#include <torrent/ext/chrono.h>
 
 #include "globals.h"
 
@@ -41,7 +41,7 @@ TextElementValueBase::print(char* first, char* last, Canvas::attributes_list* at
     val = val - torrent::this_thread::cached_seconds().count();
 
   if (m_flags & flag_usec)
-    val = torrent::utils::cast_seconds(std::chrono::microseconds(val)).count();
+    val = torrent::ext::cast_seconds(std::chrono::microseconds(val)).count();
 
   // Print the value.
   if (first == last) {

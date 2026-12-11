@@ -39,11 +39,11 @@
 #include <functional>
 #include <string>
 #include <vector>
-#include <torrent/utils/extents.h>
+#include <torrent/ext/extents.h>
 
 namespace rpc {
 
-typedef torrent::extents<uint32_t, int> ipv4_table;
+typedef torrent::ext::extents<uint32_t, int> ipv4_table;
 
 struct ip_table_node {
   std::string name;

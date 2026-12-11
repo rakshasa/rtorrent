@@ -3,11 +3,11 @@
 #include <unistd.h>
 #include <sys/stat.h>
 #include <torrent/data/file_manager.h>
+#include <torrent/ext/chrono.h>
 #include <torrent/runtime/client_config.h>
 #include <torrent/runtime/memory_manager.h>
 #include <torrent/runtime/socket_manager.h>
 #include <torrent/runtime/runtime.h>
-#include <torrent/utils/chrono.h>
 #include <torrent/utils/option_strings.h>
 
 #include "command_helpers.h"
@@ -115,8 +115,8 @@ initialize_command_system() {
   CMD_ANY_STRING  ("system.env",                      [](auto, auto& str)   { return system_env(str); });
 
   CMD_ANY         ("system.time",                     [](auto, auto)        { return torrent::this_thread::cached_seconds().count(); });
-  CMD_ANY         ("system.time_seconds",             [](auto, auto)        { return torrent::utils::cast_seconds(torrent::utils::time_since_epoch()).count(); });
-  CMD_ANY         ("system.time_usec",                [](auto, auto)        { return torrent::utils::time_since_epoch().count(); });
+  CMD_ANY         ("system.time_seconds",             [](auto, auto)        { return torrent::ext::cast_seconds(torrent::ext::time_since_epoch()).count(); });
+  CMD_ANY         ("system.time_usec",                [](auto, auto)        { return torrent::ext::time_since_epoch().count(); });
 
   CMD_ANY_VALUE_V ("system.umask.set",                [](auto, auto& value) { return ::umask(value); });
 
