@@ -2,6 +2,10 @@
 
 #include "core/download.h"
 
+#include <algorithm>
+#include <array>
+#include <cstdlib>
+#include <filesystem>
 #include <list>
 #include <torrent/exceptions.h>
 #include <torrent/rate.h>
@@ -16,6 +20,64 @@
 #include "control.h"
 #include "core/manager.h"
 #include "core/view.h"
+#include "globals.h"
+#include "session/session_manager.h"
+
+namespace {
+
+namespace fs = std::filesystem;
+
+fs::path
+normalize_directory(const std::string& path) {
+  std::error_code error;
+  auto absolute = fs::absolute(expand_path(path), error);
+  if (error)
+    throw torrent::input_error("Cannot resolve directory: '" + path + "'.");
+
+  auto result = fs::weakly_canonical(absolute, error);
+  if (error)
+    throw torrent::input_error("Cannot resolve directory: '" + path + "'.");
+
+  if (result != result.root_path() && result.filename().empty())
+    result = result.parent_path();
+
+  return result;
+}
+
+bool
+contains_directory(const fs::path& parent, const fs::path& child) {
+  return std::mismatch(parent.begin(), parent.end(), child.begin(), child.end()).first == parent.end();
+}
+
+void
+validate_directory(const std::string& path) {
+  if (path.empty() || path.find('\0') != std::string::npos)
+    throw torrent::input_error("Invalid download directory.");
+
+  const auto directory = normalize_directory(path);
+  const char* home = std::getenv("HOME");
+  const std::array<std::pair<std::string, bool>, 15> protected_directories{{
+    {"/etc", true}, {"/boot", true}, {"/dev", true}, {"/proc", true},
+    {"/sys", true}, {"/usr", true}, {"/run", true}, {"/bin", true},
+    {"/sbin", true}, {"/lib", true}, {"/lib64", true},
+    {home != nullptr ? home : "", false},
+    {session_thread::session_path(), false},
+    {control->core()->magnet_path(), false},
+    {rpc::call_command_string("directory.default"), false}
+  }};
+
+  for (const auto& [protected_path, include_children] : protected_directories) {
+    if (protected_path.empty())
+      continue;
+
+    const auto protected_directory = normalize_directory(protected_path);
+    if (contains_directory(directory, protected_directory) ||
+        (include_children && contains_directory(protected_directory, directory)))
+      throw torrent::input_error("Download directory is protected: '" + path + "'.");
+  }
+}
+
+}
 
 namespace core {
 
@@ -111,6 +173,12 @@ Download::set_throttle_name(const std::string& name) {
 
 void
 Download::set_directory(const std::string& path) {
+  validate_directory(path);
+  set_initial_directory(path);
+}
+
+void
+Download::set_initial_directory(const std::string& path) {
   if (!m_download.file_list()->is_multi_file())
     return set_base_directory(path);
 

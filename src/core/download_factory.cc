@@ -320,12 +320,12 @@ DownloadFactory::receive_success() {
     auto& metadata_path = control->core()->magnet_path();
 
     if (!metadata_path.empty())
-      rpc::call_command("d.directory.set", metadata_path, rpc::make_target(download));
+      download->set_initial_directory(metadata_path);
     else
-      rpc::call_command("d.directory.set", session_thread::session_path(), rpc::make_target(download));
+      download->set_initial_directory(session_thread::session_path());
 
   } else {
-    rpc::call_command("d.directory.set", m_variables["directory"], rpc::make_target(download));
+    download->set_initial_directory(m_variables["directory"].as_string());
   }
 
   if (!m_session && m_variables["tied_to_file"].as_value())
