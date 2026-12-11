@@ -18,6 +18,7 @@
 #include <torrent/data/file_utils.h>
 #include <torrent/net/http_stack.h>
 #include <torrent/runtime/client_config.h>
+#include <torrent/runtime/download_manager.h>
 #include <torrent/utils/string_manip.h>
 
 #include "control.h"
@@ -307,7 +308,7 @@ DownloadFactory::receive_success() {
 
     lt_log_print(torrent::LOG_ERRORS, "%s: %s", msg.c_str(), m_uri.c_str());
 
-    torrent::download_remove(*download->download());
+    torrent::runtime::download_manager()->remove(*download->download());
     delete download;
 
     return receive_failed(msg);

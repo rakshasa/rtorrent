@@ -5,6 +5,7 @@
 #include <list>
 #include <torrent/exceptions.h>
 #include <torrent/rate.h>
+#include <torrent/runtime/download_manager.h>
 #include <torrent/torrent.h>
 #include <torrent/tracker/tracker.h>
 #include <torrent/data/file.h>
@@ -44,9 +45,9 @@ Download::set_priority(uint32_t p) {
 
   // Seeding torrents get half the priority of unfinished torrents.
   if (!is_done())
-    torrent::download_set_priority(m_download, p * p * 2);
+    torrent::runtime::download_manager()->set_priority(m_download, p * p * 2);
   else
-    torrent::download_set_priority(m_download, p * p);
+    torrent::runtime::download_manager()->set_priority(m_download, p * p);
 
   bencode()->get_key("rtorrent").insert_key("priority", (int64_t)p);
 }
