@@ -10,6 +10,11 @@
 - If the repository files are not present in the current working directory, you must immediately perform a repository checkout to establish the workspace.
 - **Explicitly initialize standard tool paths.** Ensure `/usr/bin`, `/usr/local/bin`, and `/usr/share/aclocal` are actively appended to the PATH and fully exported before running any tools, preventing "aclocal not found" errors.
 
+# Tool Usage & Approvals
+- Prefer dedicated read-only file and search tools for inspection, and the patch tool for edits, rather than shell commands where practical. Keep searches scoped to the task.
+- Keep shell commands simple and purpose-specific; avoid combining read-only inspection with edits, builds, or Git writes. Request required approvals normally and do not try to bypass them by copying files, changing tools, or altering permissions.
+- Do not push to `master`; use the task's agent-created branch. Do not assume an unchanged GitHub Actions workflow makes a push risk-free: workflows may execute changed code or process its artifacts.
+
 # Project Architecture & Bootstrapping Strategy
 - **This is a barebones Autotools repository** centered around `configure.ac` and `Makefile.am`.
 - **There is no `autogen.sh`, `bootstrap`, or pre-generated `configure` script.** Do not look for or check for their existence.
