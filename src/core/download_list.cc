@@ -154,7 +154,12 @@ DownloadList::create(torrent::Object* obj, uint32_t tracker_key, bool printLog, 
   torrent::Download download;
 
   try {
-    download = is_session ? torrent::runtime::download_manager()->add_session(std::unique_ptr<torrent::Object>(obj), tracker_key) : torrent::runtime::download_manager()->add_new(std::unique_ptr<torrent::Object>(obj), tracker_key);
+    download = [&] {
+      if (is_session)
+        return torrent::runtime::download_manager()->add_session(std::unique_ptr<torrent::Object>(obj), tracker_key);
+
+      return torrent::runtime::download_manager()->add_new(std::unique_ptr<torrent::Object>(obj), tracker_key);
+    }();
 
   } catch (torrent::local_error& e) {
     if (printLog)
@@ -185,7 +190,12 @@ DownloadList::create(std::istream* str, uint32_t tracker_key, bool printLog, boo
       return NULL;
     }
 
-    download = is_session ? torrent::runtime::download_manager()->add_session(std::move(object), tracker_key) : torrent::runtime::download_manager()->add_new(std::move(object), tracker_key);
+    download = [&] {
+      if (is_session)
+        return torrent::runtime::download_manager()->add_session(std::move(object), tracker_key);
+
+      return torrent::runtime::download_manager()->add_new(std::move(object), tracker_key);
+    }();
 
   } catch (torrent::local_error& e) {
     if (printLog)
