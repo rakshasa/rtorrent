@@ -12,7 +12,7 @@
 #include <sys/resource.h>
 #include <unistd.h>
 #include <vector>
-#include <torrent/download.h>
+#include <torrent/download/download.h>
 #include <torrent/object.h>
 #include <torrent/runtime/download_manager.h>
 #include <torrent/torrent.h>

@@ -24,6 +24,7 @@ class TestCommandEvents : public test_fixture {
   CPPUNIT_TEST(test_save_from_closed_event_during_cleanup);
   CPPUNIT_TEST(test_clear_refuses_erasing_handlers);
   CPPUNIT_TEST(test_clear_keeps_downloads_for_handlers);
+  CPPUNIT_TEST(test_erase_keeps_lifetime_during_view_callback);
   CPPUNIT_TEST(test_clear_closes_the_rest_after_failed_close);
   CPPUNIT_TEST(test_quick_shutdown_closes_open_download);
   CPPUNIT_TEST(test_hashing_pass_stops_after_view_change);
@@ -75,6 +76,7 @@ public:
   void test_save_from_closed_event_during_cleanup();
   void test_clear_refuses_erasing_handlers();
   void test_clear_keeps_downloads_for_handlers();
+  void test_erase_keeps_lifetime_during_view_callback();
   void test_clear_closes_the_rest_after_failed_close();
   void test_quick_shutdown_closes_open_download();
   void test_hashing_pass_stops_after_view_change();

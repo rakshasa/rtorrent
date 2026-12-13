@@ -2,7 +2,7 @@
 
 #include <algorithm>
 #include <functional>
-#include <torrent/download.h>
+#include <torrent/download/download.h>
 #include <torrent/exceptions.h>
 
 #include "control.h"

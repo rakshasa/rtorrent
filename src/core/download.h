@@ -3,10 +3,10 @@
 
 #include <memory>
 #include <torrent/common.h>
-#include <torrent/download.h>
 #include <torrent/download_info.h>
 #include <torrent/hash_string.h>
 #include <torrent/data/file_list.h>
+#include <torrent/download/download.h>
 #include <torrent/peer/connection_list.h>
 #include <torrent/tracker/wrappers.h>
 
@@ -16,14 +16,14 @@ namespace core {
 
 class Download {
 public:
-  typedef torrent::Download             download_type;
+  typedef torrent::download::Download   download_type;
   typedef torrent::FileList             file_list_type;
   typedef torrent::PeerList             peer_list_type;
   typedef torrent::TrackerList          tracker_list_type;
   typedef torrent::ConnectionList       connection_list_type;
   typedef download_type::ConnectionType connection_type;
 
-  static constexpr uint32_t default_resume_flags = ~uint32_t{} & ~torrent::Download::open_enable_fallocate;
+  static constexpr uint32_t default_resume_flags = ~uint32_t{} & ~download_type::open_enable_fallocate;
 
   static const int variable_hashing_stopped = 0;
   static const int variable_hashing_initial = 1;
@@ -52,10 +52,8 @@ public:
 
   bool                is_hash_failed() const                   { return m_hashFailed; }
 
-  // Expires once the download is erased, even if other owners keep the
-  // object alive. Take it before triggering events that may erase.
-  std::weak_ptr<void> lifetime() const                         { return m_lifetime; }
-  void                release_lifetime()                       { m_lifetime.reset(); }
+  // Expires once libtorrent removes the download. Take it before events that may erase.
+  std::weak_ptr<void> lifetime() const;
 
   bool                is_erasing() const                       { return m_erasing; }
   void                set_erasing()                            { m_erasing = true; }
@@ -112,11 +110,15 @@ private:
   download_type       m_download;
   bool                m_hashFailed{};
   bool                m_erasing{};
-  std::shared_ptr<void> m_lifetime{std::make_shared<char>()};
   std::string         m_message;
   uint32_t            m_resumeFlags{default_resume_flags};
   unsigned int        m_group{};
 };
+
+inline std::weak_ptr<void>
+Download::lifetime() const {
+  return m_download.lifetime();
+}
 
 inline bool
 Download::operator == (const std::string& str) const {

@@ -125,10 +125,19 @@ std::function<void(core::Download*)>                    closed_action;
 std::function<void(core::Download*)>                    opened_action;
 std::function<void(core::Download*)>                    queued_action;
 std::function<void(core::Download*)>                    event_action;
+std::function<void(core::Download*)>                    erase_observer;
 int                                                     hash_failed_events;
 int                                                     closed_events;
 
 std::map<core::Download*, std::vector<core::Download*>> erase_on;
+
+torrent::Object
+cmd_erase_observer(core::Download* download, const torrent::Object&) {
+  if (erase_observer)
+    erase_observer(download);
+
+  return torrent::Object();
+}
 
 torrent::Object
 cmd_event(core::Download* download, const torrent::Object&) {
@@ -305,6 +314,7 @@ TestCommandEvents::setUp() {
     CMD2_DL("event.download.hash_queued", &cmd_queued);
     CMD2_DL("event.download.inserted_new", &cmd_event);
     CMD2_DL("test.command_events.failing_event", &cmd_failing_event);
+    CMD2_DL("test.command_events.erase_observer", &cmd_erase_observer);
   }
 
   handled.clear();
@@ -313,6 +323,7 @@ TestCommandEvents::setUp() {
   opened_action = {};
   queued_action = {};
   event_action = {};
+  erase_observer = {};
   hash_failed_events = 0;
   closed_events = 0;
   erase_on.clear();
@@ -433,6 +444,7 @@ TestCommandEvents::test_load_with_erasing_and_failing_inserted_new() {
 void
 TestCommandEvents::tearDown() {
   event_action = {};
+  erase_observer = {};
   closed_action = {};
   erase_on.clear();
   torrent::log_close_output("test_events_log");
@@ -442,6 +454,33 @@ TestCommandEvents::tearDown() {
 
   session::ThreadSession::destroy_thread();
   torrent::cleanup();
+}
+
+void
+TestCommandEvents::test_erase_keeps_lifetime_during_view_callback() {
+  auto downloads = insert_downloads(0, existing_file, nullptr, 0, 1);
+  auto* list     = control->core()->download_list();
+  auto retained  = *list->find(downloads[0]->info()->hash());
+  auto lifetime  = retained->lifetime();
+  auto* view     = *control->view_manager()->insert("erase_observer");
+  bool called{};
+  bool alive_during_callback{};
+  bool present_after_reentry{};
+
+  erase_observer = [&](core::Download* download) {
+    called = true;
+    alive_during_callback = !lifetime.expired() && download->is_erasing();
+    list->erase_ptr(download);
+    present_after_reentry = list->find(download->info()->hash()) != list->end();
+  };
+  view->set_event_removed(torrent::Object("test.command_events.erase_observer="));
+
+  list->erase_ptr(downloads[0]);
+
+  CPPUNIT_ASSERT(called);
+  CPPUNIT_ASSERT(alive_during_callback);
+  CPPUNIT_ASSERT(present_after_reentry);
+  CPPUNIT_ASSERT(lifetime.expired());
 }
 
 void
