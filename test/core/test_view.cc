@@ -13,6 +13,7 @@
 #include <vector>
 #include <torrent/data/download_data.h>
 #include <torrent/exceptions.h>
+#include <torrent/runtime/download_manager.h>
 #include <torrent/system/scheduler.h>
 #include <torrent/torrent.h>
 
@@ -73,7 +74,7 @@ new_download() {
   object->insert_key("info", info);
   object->insert_key("rtorrent", torrent::Object::create_map());
 
-  auto download = new core::Download(torrent::download_add(object, 0));
+  auto download = new core::Download(torrent::runtime::download_manager()->add_new(std::unique_ptr<torrent::Object>(object), 0));
   test_downloads.push_back(download);
 
   return download;
@@ -83,7 +84,7 @@ new_download() {
 std::shared_ptr<core::Download>
 make_download() {
   return std::shared_ptr<core::Download>(new_download(), [](core::Download* download) {
-      torrent::download_remove(*download->download());
+      torrent::runtime::download_manager()->remove(*download->download());
       delete download;
     });
 }

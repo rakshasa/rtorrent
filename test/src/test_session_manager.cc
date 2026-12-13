@@ -7,12 +7,14 @@
 #include <cstdlib>
 #include <dlfcn.h>
 #include <future>
+#include <memory>
 #include <mutex>
 #include <sys/resource.h>
 #include <unistd.h>
 #include <vector>
 #include <torrent/download.h>
 #include <torrent/object.h>
+#include <torrent/runtime/download_manager.h>
 #include <torrent/torrent.h>
 
 #include "core/download.h"
@@ -42,7 +44,7 @@ new_download(const std::string& name) {
   object->insert_key("rtorrent", torrent::Object::create_map());
   object->insert_key("libtorrent_resume", torrent::Object::create_map());
 
-  return new core::Download(torrent::download_add(object, 0));
+  return new core::Download(torrent::runtime::download_manager()->add_new(std::unique_ptr<torrent::Object>(object), 0));
 }
 
 void
@@ -105,7 +107,7 @@ TestSessionManager::tearDown() {
 
   for (auto download : m_downloads) {
     session::DownloadStorer(download).unlink_files(m_session_dir + "/");
-    torrent::download_remove(*download->download());
+    torrent::runtime::download_manager()->remove(*download->download());
     delete download;
   }
 

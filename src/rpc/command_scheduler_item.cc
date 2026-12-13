@@ -3,7 +3,7 @@
 #include "rpc/command_scheduler_item.h"
 
 #include <torrent/exceptions.h>
-#include <torrent/utils/chrono.h>
+#include <torrent/ext/chrono.h>
 
 namespace rpc {
 
@@ -46,7 +46,7 @@ CommandSchedulerItem::next_time_scheduled() const {
   // This should be done in a non-looping manner.
   do {
     next += std::chrono::seconds(m_interval);
-  } while (next <= torrent::utils::ceil_seconds(torrent::this_thread::cached_time()));
+  } while (next <= torrent::ext::ceil_seconds(torrent::this_thread::cached_time()));
 
   return next;
 }

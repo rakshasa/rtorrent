@@ -3,12 +3,14 @@
 #include "test/src/test_command_download.h"
 
 #include <cstdlib>
+#include <memory>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <torrent/data/file_list.h>
 #include <torrent/download.h>
 #include <torrent/exceptions.h>
 #include <torrent/object.h>
+#include <torrent/runtime/download_manager.h>
 #include <torrent/runtime/network_manager.h>
 #include <torrent/torrent.h>
 #include <torrent/tracker/dht_controller.h>
@@ -73,7 +75,7 @@ insert_download(core::DownloadList* list, const std::string& name, const char* a
   if (announce != nullptr)
     object->insert_key("announce", announce);
 
-  auto* download = new core::Download(torrent::download_add(object, 0));
+  auto* download = new core::Download(torrent::runtime::download_manager()->add_new(std::unique_ptr<torrent::Object>(object), 0));
   list->insert(download);
 
   return download;
@@ -88,7 +90,7 @@ call_d(const char* key, core::Download* download) {
 
 void
 TestCommandDownload::setUp() {
-  // torrent::download_add() opens a socket through the mocked fd functions.
+  // DownloadManager::add_new() opens a socket through the mocked fd functions.
   mock_redirect_defaults();
 
   torrent::initialize_main_thread();
