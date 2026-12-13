@@ -7,7 +7,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <torrent/data/file_list.h>
-#include <torrent/download.h>
+#include <torrent/download/download.h>
 #include <torrent/exceptions.h>
 #include <torrent/object.h>
 #include <torrent/runtime/download_manager.h>

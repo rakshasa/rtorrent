@@ -5,7 +5,7 @@
 #include <cstdio>
 #include <memory>
 #include <sstream>
-#include <torrent/download.h>
+#include <torrent/download/download.h>
 #include <torrent/download_info.h>
 #include <torrent/exceptions.h>
 #include <torrent/hash_string.h>
@@ -140,6 +140,41 @@ TestDownloadList::test_insert_duplicate() {
   auto d0 = m_list.find_hex_ptr(m_hex.c_str());
 
   CPPUNIT_ASSERT_THROW(m_list.insert(new core::Download(*d0->download())), torrent::internal_error);
+}
+
+void
+TestDownloadList::test_lifetime_follows_manager_removal() {
+  std::unique_ptr<core::Download> download(new_download("test_download_lifetime"));
+  auto handle          = *download->download();
+  auto lifetime        = download->lifetime();
+  auto handle_lifetime = handle.lifetime();
+
+  CPPUNIT_ASSERT(!lifetime.expired());
+  CPPUNIT_ASSERT(!lifetime.owner_before(handle_lifetime));
+  CPPUNIT_ASSERT(!handle_lifetime.owner_before(lifetime));
+
+  torrent::runtime::download_manager()->remove(handle);
+
+  CPPUNIT_ASSERT(lifetime.expired());
+  CPPUNIT_ASSERT(handle_lifetime.expired());
+}
+
+void
+TestDownloadList::test_lifetime_expires_on_erase_and_clear() {
+  auto retained = *m_list.find_hex(m_hex.c_str());
+  auto lifetime = retained->lifetime();
+
+  CPPUNIT_ASSERT(!lifetime.expired());
+  m_list.erase_ptr(retained.get());
+  CPPUNIT_ASSERT(lifetime.expired());
+
+  auto* download = insert_download(&m_list, "test_download_clear_lifetime");
+  retained = *m_list.find(download->info()->hash());
+  lifetime = retained->lifetime();
+
+  CPPUNIT_ASSERT(!lifetime.expired());
+  m_list.clear();
+  CPPUNIT_ASSERT(lifetime.expired());
 }
 
 void

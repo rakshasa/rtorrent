@@ -9,7 +9,7 @@
 #include <torrent/data/file.h>
 #include <torrent/utils/resume.h>
 #include <torrent/exceptions.h>
-#include <torrent/download.h>
+#include <torrent/download/download.h>
 #include <torrent/hash_string.h>
 #include <torrent/object.h>
 #include <torrent/object_stream.h>
@@ -151,7 +151,7 @@ DownloadList::find_hex_ptr(const char* hash) {
 
 Download*
 DownloadList::create(torrent::Object* obj, uint32_t tracker_key, bool printLog, bool is_session) {
-  torrent::Download download;
+  torrent::download::Download download;
 
   try {
     download = [&] {
@@ -176,7 +176,7 @@ DownloadList::create(torrent::Object* obj, uint32_t tracker_key, bool printLog, 
 Download*
 DownloadList::create(std::istream* str, uint32_t tracker_key, bool printLog, bool is_session) {
   auto object = std::make_unique<torrent::Object>();
-  torrent::Download download;
+  torrent::download::Download download;
 
   try {
     *str >> *object;
@@ -299,8 +299,6 @@ DownloadList::erase(iterator itr) {
     check_view_count(view_count);
   }
 
-  (*itr)->release_lifetime();
-
   auto download = *itr;
   auto next     = base_type::erase(itr);
 
@@ -336,7 +334,7 @@ DownloadList::open_throw(Download* download) {
   int openFlags = download->resume_flags();
 
   if (rpc::call_command_value("system.file.allocate"))
-    openFlags |= torrent::Download::open_enable_fallocate;
+    openFlags |= torrent::download::Download::open_enable_fallocate;
 
   download->download()->open(openFlags);
 
@@ -362,7 +360,7 @@ DownloadList::close_files(Download* download) {
   lt_log_print_hash(torrent::LOG_TORRENT_DEBUG, download->info()->hash(), "download_list : closing download files");
 
   if (download->download()->info()->is_active()) {
-    download->download()->stop(torrent::Download::stop_skip_tracker);
+    download->download()->stop(torrent::download::Download::stop_skip_tracker);
 
     if (torrent::resume_check_target_files(*download->download(), download->download()->bencode()->get_key("libtorrent_resume")))
       torrent::resume_save_progress(*download->download(), download->download()->bencode()->get_key("libtorrent_resume"));
@@ -852,7 +850,7 @@ DownloadList::hash_queue(Download* download, int type) {
   if (download->is_open()) {
     auto lifetime = download->lifetime();
 
-    pause(download, torrent::Download::stop_skip_tracker);
+    pause(download, torrent::download::Download::stop_skip_tracker);
 
     if (lifetime.expired())
       return;
@@ -970,9 +968,9 @@ DownloadList::confirm_finished(Download* download) {
 
   if (!download->is_active() && rpc::call_command_value("d.state", rpc::make_target(download)) == 1)
     resume(download,
-           torrent::Download::start_no_create |
-           torrent::Download::start_skip_tracker |
-           torrent::Download::start_keep_baseline);
+           torrent::download::Download::start_no_create |
+           torrent::download::Download::start_skip_tracker |
+           torrent::download::Download::start_keep_baseline);
 }
 
 void
