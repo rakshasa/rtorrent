@@ -33,26 +33,32 @@
 #include "command_helpers.h"
 
 torrent::string_utf8
-retrieve_d_base_path(core::Download* download) {
-  if (download->file_list()->is_multi_file())
-    return download->file_list()->frozen_root_dir();
+retrieve_d_base_path(const torrent::FileList* file_list, const std::string& name) {
+  if (file_list->empty()) {
+    if (name.empty())
+      throw torrent::input_error("Cannot determine base path without a download name.");
 
-  if (download->file_list()->empty())
-    return {};
+    auto root = file_list->root_dir();
+    if (!root.empty() && root.back() != '/')
+      root += '/';
 
-  return download->file_list()->at(0)->frozen_path();
+    return torrent::string_utf8::from_string(root + name);
+  }
+
+  if (file_list->is_multi_file())
+    return file_list->frozen_root_dir();
+
+  return file_list->at(0)->frozen_path();
 }
 
 torrent::string_utf8
-retrieve_d_base_filename(core::Download* download) {
-  torrent::string_utf8 base_path;
+retrieve_d_base_path(core::Download* download) {
+  return retrieve_d_base_path(download->file_list(), download->info()->name_sanitized());
+}
 
-  if (download->file_list()->is_multi_file())
-    base_path = download->file_list()->frozen_root_dir();
-  else if (!download->file_list()->empty())
-    base_path = download->file_list()->at(0)->frozen_path();
-  else
-    return {};
+torrent::string_utf8
+retrieve_d_base_filename(const torrent::FileList* file_list, const std::string& name) {
+  auto base_path = retrieve_d_base_path(file_list, name);
 
   auto split = base_path.str().rfind('/');
 
@@ -60,6 +66,11 @@ retrieve_d_base_filename(core::Download* download) {
     return base_path;
 
   return torrent::string_utf8::from_string(base_path.str().substr(split + 1));
+}
+
+torrent::string_utf8
+retrieve_d_base_filename(core::Download* download) {
+  return retrieve_d_base_filename(download->file_list(), download->info()->name_sanitized());
 }
 
 torrent::Object

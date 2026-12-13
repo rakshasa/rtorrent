@@ -33,6 +33,7 @@
 CPPUNIT_TEST_SUITE_REGISTRATION(TestSchedulerSimple);
 
 void initialize_command_download();
+void initialize_command_local();
 void initialize_command_scheduler();
 void initialize_command_system();
 void initialize_command_ui();
@@ -238,6 +239,9 @@ TestSchedulerSimple::setUp() {
 
   if (!rpc::commands.has("d.name"))
     initialize_command_download();
+
+  if (!rpc::commands.has("directory.default"))
+    initialize_command_local();
 
   if (!rpc::commands.has("view.set_visible"))
     initialize_command_ui();
