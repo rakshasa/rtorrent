@@ -88,6 +88,7 @@ public:
   void                set_resume_flags(uint32_t flags)         { m_resumeFlags = flags; }
 
   void                set_directory(const std::string& path);
+  void                set_initial_directory(const std::string& path);
   void                set_base_directory(const std::string& path);
 
   void                set_throttle_name(const std::string& name);
