@@ -669,6 +669,22 @@ TestCommandEvents::test_close_directly_open_with_erasing_handler() {
 }
 
 void
+TestCommandEvents::test_opened_event_fires_once() {
+  auto downloads = insert_downloads(0, existing_file);
+  int opened_count{};
+  opened_action = [&](core::Download* download) {
+    CPPUNIT_ASSERT(download == downloads[0]);
+    opened_count++;
+  };
+
+  control->core()->download_list()->open_throw(downloads[0]);
+  control->core()->download_list()->open_throw(downloads[0]);
+
+  CPPUNIT_ASSERT_EQUAL(1, opened_count);
+  CPPUNIT_ASSERT(control->core()->download_list()->close_files(downloads[0]));
+}
+
+void
 TestCommandEvents::test_quick_shutdown_with_erasing_handlers() {
   auto downloads = insert_downloads(1, missing_file);
   control->view_manager()->insert("active");
