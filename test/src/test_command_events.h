@@ -19,6 +19,7 @@ class TestCommandEvents : public test_fixture {
   CPPUNIT_TEST(test_close_quick_with_erasing_handler);
   CPPUNIT_TEST(test_shutdown_with_erasing_handlers);
   CPPUNIT_TEST(test_close_directly_open_with_erasing_handler);
+  CPPUNIT_TEST(test_opened_event_fires_once);
   CPPUNIT_TEST(test_quick_shutdown_with_erasing_handlers);
   CPPUNIT_TEST(test_ui_command_from_closed_event_during_cleanup);
   CPPUNIT_TEST(test_save_from_closed_event_during_cleanup);
@@ -71,6 +72,7 @@ public:
   void test_close_quick_with_erasing_handler();
   void test_shutdown_with_erasing_handlers();
   void test_close_directly_open_with_erasing_handler();
+  void test_opened_event_fires_once();
   void test_quick_shutdown_with_erasing_handlers();
   void test_ui_command_from_closed_event_during_cleanup();
   void test_save_from_closed_event_during_cleanup();

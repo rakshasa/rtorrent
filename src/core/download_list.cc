@@ -228,6 +228,10 @@ DownloadList::insert(Download* download) {
   LT_LOG_DOWNLOAD_DEBUG("inserting download", 0);
 
   try {
+    download->download()->on_open([download] {
+        DL_TRIGGER_EVENT(download, "event.download.opened");
+      });
+
     (*itr)->data()->slot_initial_hash()        = std::bind(&DownloadList::hash_done, this, download);
     (*itr)->data()->slot_download_done()       = std::bind(&DownloadList::received_finished, this, download);
 
@@ -337,8 +341,6 @@ DownloadList::open_throw(Download* download) {
     openFlags |= torrent::download::Download::open_enable_fallocate;
 
   download->download()->open(openFlags);
-
-  DL_TRIGGER_EVENT(download, "event.download.opened");
 }
 
 void
@@ -353,21 +355,32 @@ DownloadList::close(Download* download) {
 
 // Releases the files without changing the download's state, for callers that
 // need the files closed and will keep using the download.
-void
+bool
 DownloadList::close_files(Download* download) {
   View::check_unlocked();
 
   lt_log_print_hash(torrent::LOG_TORRENT_DEBUG, download->info()->hash(), "download_list : closing download files");
 
+  auto lifetime = download->lifetime();
+
   if (download->download()->info()->is_active()) {
     download->download()->stop(torrent::download::Download::stop_skip_tracker);
+
+    if (lifetime.expired() || !download->download()->info()->is_open() || download->download()->info()->is_active())
+      return false;
 
     if (torrent::resume_check_target_files(*download->download(), download->download()->bencode()->get_key("libtorrent_resume")))
       torrent::resume_save_progress(*download->download(), download->download()->bencode()->get_key("libtorrent_resume"));
   }
 
-  if (download->download()->info()->is_open())
+  if (download->download()->info()->is_open()) {
     download->download()->close();
+
+    if (lifetime.expired() || download->download()->info()->is_open() || download->download()->info()->is_active())
+      return false;
+  }
+
+  return !lifetime.expired();
 }
 
 void
@@ -381,7 +394,9 @@ DownloadList::close_directly(Download* download) {
   bool was_active = download->download()->info()->is_active();
   bool was_open   = download->download()->info()->is_open();
 
-  close_files(download);
+  if (!close_files(download))
+    return;
+
   set_state_stopped(download);
 
   if (lifetime.expired())
@@ -437,7 +452,7 @@ DownloadList::close_quick(Download* download) {
 
   close(download);
 
-  if (lifetime.expired())
+  if (lifetime.expired() || download->download()->info()->is_open() || download->download()->info()->is_active())
     return;
 
   // Make sure we cancel any tracker requests. This should rather be
@@ -476,7 +491,8 @@ DownloadList::close_throw(Download* download) {
   // Reconsider this save. Should be done explicitly when shutting down.
   //control->core()->download_store()->save(download);
 
-  download->download()->close();
+  if (!close_files(download))
+    return;
 
   if (!download->is_hash_failed() && rpc::call_command_value("d.hashing", rpc::make_target(download)) != Download::variable_hashing_stopped)
     throw torrent::internal_error("DownloadList::close_throw(...) called but we're going into a hashing loop.");
@@ -496,7 +512,8 @@ DownloadList::close_keep_hash_queue(Download* download) {
       rpc::call_command_value("d.hashing", rpc::make_target(download)) != Download::variable_hashing_stopped) {
     bool was_open = download->is_open();
 
-    close_files(download);
+    if (!close_files(download))
+      return;
 
     if (was_open)
       DL_TRIGGER_EVENT(download, "event.download.closed");

@@ -85,7 +85,7 @@ public:
 
   void                close(Download* d);
   void                close_directly(Download* d);
-  void                close_files(Download* d);
+  bool                close_files(Download* d);
   void                close_quick(Download* d);
   void                close_throw(Download* d);
   void                close_keep_hash_queue(Download* d);
