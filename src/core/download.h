@@ -8,6 +8,7 @@
 #include <torrent/data/file_list.h>
 #include <torrent/download/download.h>
 #include <torrent/peer/connection_list.h>
+#include <torrent/runtime/runtime.h>
 #include <torrent/tracker/wrappers.h>
 
 #include "globals.h"
@@ -23,7 +24,7 @@ public:
   typedef torrent::ConnectionList       connection_list_type;
   typedef download_type::ConnectionType connection_type;
 
-  static constexpr uint32_t default_resume_flags = ~uint32_t{} & ~download_type::open_enable_fallocate;
+  static constexpr uint32_t default_resume_flags = ~uint32_t{} & ~torrent::runtime::download_open_enable_fallocate;
 
   static const int variable_hashing_stopped = 0;
   static const int variable_hashing_initial = 1;

@@ -14,6 +14,7 @@
 #include <torrent/object.h>
 #include <torrent/object_stream.h>
 #include <torrent/runtime/download_manager.h>
+#include <torrent/runtime/runtime.h>
 #include <torrent/utils/log.h>
 #include <torrent/utils/string_manip.h>
 
@@ -338,7 +339,7 @@ DownloadList::open_throw(Download* download) {
   int openFlags = download->resume_flags();
 
   if (rpc::call_command_value("system.file.allocate"))
-    openFlags |= torrent::download::Download::open_enable_fallocate;
+    openFlags |= torrent::runtime::download_open_enable_fallocate;
 
   download->download()->open(openFlags);
 }
@@ -364,7 +365,7 @@ DownloadList::close_files(Download* download) {
   auto lifetime = download->lifetime();
 
   if (download->download()->info()->is_active()) {
-    download->download()->stop(torrent::download::Download::stop_skip_tracker);
+    download->download()->stop(torrent::runtime::download_stop_skip_tracker);
 
     if (lifetime.expired() || !download->download()->info()->is_open() || download->download()->info()->is_active())
       return false;
@@ -867,7 +868,7 @@ DownloadList::hash_queue(Download* download, int type) {
   if (download->is_open()) {
     auto lifetime = download->lifetime();
 
-    pause(download, torrent::download::Download::stop_skip_tracker);
+    pause(download, torrent::runtime::download_stop_skip_tracker);
 
     if (lifetime.expired())
       return;
@@ -985,9 +986,9 @@ DownloadList::confirm_finished(Download* download) {
 
   if (!download->is_active() && rpc::call_command_value("d.state", rpc::make_target(download)) == 1)
     resume(download,
-           torrent::download::Download::start_no_create |
-           torrent::download::Download::start_skip_tracker |
-           torrent::download::Download::start_keep_baseline);
+           torrent::runtime::download_start_no_create |
+           torrent::runtime::download_start_skip_tracker |
+           torrent::runtime::download_start_keep_baseline);
 }
 
 void
