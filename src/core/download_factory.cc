@@ -19,6 +19,7 @@
 #include <torrent/net/http_stack.h>
 #include <torrent/runtime/client_config.h>
 #include <torrent/runtime/download_manager.h>
+#include <torrent/runtime/runtime.h>
 #include <torrent/utils/string_manip.h>
 
 #include "control.h"
@@ -294,7 +295,7 @@ DownloadFactory::receive_success() {
 
   // Skip forcing trackers to scrape when rtorrent starts
   if (m_initLoad && rpc::call_command_value("trackers.delay_scrape"))
-    download->set_resume_flags(torrent::download::Download::start_skip_tracker);
+    download->set_resume_flags(torrent::runtime::download_start_skip_tracker);
 
   // Check first if we already have these values set in the session
   // torrent, so that it is safe to change the values.
