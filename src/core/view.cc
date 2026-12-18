@@ -145,16 +145,7 @@ View::check_unlocked() {
 
 void
 View::emit_changed() {
-  uint64_t generation = ++*m_changed_generation;
-  std::weak_ptr<uint64_t> lifetime = m_changed_generation;
-
-  // Hashing view handlers may process interrupt callbacks, which requires an ID-less callback.
-  torrent::main_thread::callback([this, lifetime, generation] {
-      auto current = lifetime.lock();
-
-      if (current && *current == generation)
-        emit_changed_now();
-    });
+  torrent::main_thread::replace_callback(m_callback_changed, [this] { emit_changed_now(); });
 }
 
 void
@@ -164,8 +155,7 @@ View::emit_changed_now() {
 }
 
 View::~View() {
-  ++*m_changed_generation;
-  m_changed_generation.reset();
+  torrent::main_thread::cancel_callback(m_callback_changed);
 
   if (m_name.empty())
     return;

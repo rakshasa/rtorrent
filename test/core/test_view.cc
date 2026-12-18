@@ -378,10 +378,7 @@ TestView::test_changed_callback_coalesces_and_is_cancelled() {
   {
     core::View view;
     view.initialize("deferred-test");
-    view.signal_changed().push_back([&] {
-        torrent::this_thread::thread()->process_interrupt_callbacks();
-        ++changed;
-      });
+    view.signal_changed().push_back([&] { ++changed; });
     view.set_focus(view.end_visible());
     view.set_focus(view.end_visible());
     CPPUNIT_ASSERT_EQUAL(0, changed);

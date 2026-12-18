@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 #include <torrent/object.h>
-#include <torrent/system/scheduler.h>
+#include <torrent/system/callbacks.h>
 
 #include "globals.h"
 
@@ -158,8 +158,8 @@ private:
 
   std::chrono::microseconds m_last_changed{};
 
-  signal_void               m_signal_changed;
-  std::shared_ptr<uint64_t> m_changed_generation{std::make_shared<uint64_t>()};
+  signal_void                  m_signal_changed;
+  torrent::system::callback_id m_callback_changed{torrent::system::make_callback_id()};
 };
 
 } // namespace core

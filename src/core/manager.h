@@ -6,6 +6,7 @@
 #include <vector>
 #include <torrent/utils/log_buffer.h>
 #include <torrent/object.h>
+#include <torrent/system/scheduler.h>
 
 #include "download_list.h"
 
@@ -92,6 +93,7 @@ private:
   std::unique_ptr<HttpQueue>       m_http_queue;
 
   View*               m_hashingView{};
+  torrent::system::SchedulerEntry m_task_hashing_changed;
 
   ThrottleMap         m_throttles;
 

@@ -100,7 +100,7 @@ DownloadFactory::DownloadFactory(Manager* m) :
 }
 
 DownloadFactory::~DownloadFactory() {
-  m_callback_lifetime.reset();
+  torrent::main_thread::cancel_callbacks({m_callback_load, m_callback_commit});
 
   delete m_object;
 }
@@ -109,18 +109,7 @@ void
 DownloadFactory::load(const std::string& uri) {
   m_uri = uri;
 
-  if (m_load_queued)
-    throw torrent::internal_error("DownloadFactory::load() called while load is queued.");
-
-  m_load_queued = true;
-  std::weak_ptr<void> lifetime = m_callback_lifetime;
-  torrent::main_thread::callback([this, lifetime] {
-      if (lifetime.expired())
-        return;
-
-      m_load_queued = false;
-      receive_load();
-    });
+  torrent::main_thread::replace_callback(m_callback_load, [this] { receive_load(); });
 }
 
 // This function must be called before DownloadFactory::commit().
@@ -135,18 +124,7 @@ DownloadFactory::load_raw_data(const std::string& input) {
 
 void
 DownloadFactory::commit() {
-  if (m_commit_queued)
-    throw torrent::internal_error("DownloadFactory::commit() called while commit is queued.");
-
-  m_commit_queued = true;
-  std::weak_ptr<void> lifetime = m_callback_lifetime;
-  torrent::main_thread::callback([this, lifetime] {
-      if (lifetime.expired())
-        return;
-
-      m_commit_queued = false;
-      receive_commit();
-    });
+  torrent::main_thread::replace_callback(m_callback_commit, [this] { receive_commit(); });
 }
 
 void

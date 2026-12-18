@@ -29,6 +29,8 @@ class TestCommandEvents : public test_fixture {
   CPPUNIT_TEST(test_clear_closes_the_rest_after_failed_close);
   CPPUNIT_TEST(test_quick_shutdown_closes_open_download);
   CPPUNIT_TEST(test_hashing_pass_stops_after_view_change);
+  CPPUNIT_TEST(test_hashing_view_defers_hashing_pass);
+  CPPUNIT_TEST(test_destroy_manager_cancels_hashing_pass);
   CPPUNIT_TEST(test_hashing_pass_stops_after_reallocated_view);
   CPPUNIT_TEST(test_hashing_pass_survives_hidden_additions_in_opened_handler);
   CPPUNIT_TEST(test_hashing_pass_stops_after_same_size_view_change);
@@ -51,7 +53,7 @@ class TestCommandEvents : public test_fixture {
   CPPUNIT_TEST(test_session_load_resume_progress);
   CPPUNIT_TEST(test_load_reports_failing_inserted_new);
   CPPUNIT_TEST(test_load_with_erasing_and_failing_inserted_new);
-  CPPUNIT_TEST(test_factory_rejects_duplicate_and_cancels_pending);
+  CPPUNIT_TEST(test_factory_cancels_pending);
 
   CPPUNIT_TEST_SUITE_END();
 
@@ -59,7 +61,7 @@ public:
   void setUp();
   void tearDown();
 
-  void test_factory_rejects_duplicate_and_cancels_pending();
+  void test_factory_cancels_pending();
   void test_start_tied_with_erasing_handlers();
   void test_stop_untied_with_erasing_handlers();
   void test_close_untied_with_erasing_handlers();
@@ -84,6 +86,8 @@ public:
   void test_clear_closes_the_rest_after_failed_close();
   void test_quick_shutdown_closes_open_download();
   void test_hashing_pass_stops_after_view_change();
+  void test_hashing_view_defers_hashing_pass();
+  void test_destroy_manager_cancels_hashing_pass();
   void test_hashing_pass_stops_after_reallocated_view();
   void test_hashing_pass_survives_hidden_additions_in_opened_handler();
   void test_hashing_pass_stops_after_same_size_view_change();
