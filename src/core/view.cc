@@ -4,6 +4,7 @@
 #include <functional>
 #include <torrent/download/download.h>
 #include <torrent/exceptions.h>
+#include <torrent/system/callbacks.h>
 
 #include "control.h"
 #include "download.h"
@@ -144,7 +145,16 @@ View::check_unlocked() {
 
 void
 View::emit_changed() {
-  torrent::this_thread::scheduler()->update_wait_for(&m_delay_changed, 0ms);
+  uint64_t generation = ++*m_changed_generation;
+  std::weak_ptr<uint64_t> lifetime = m_changed_generation;
+
+  // Hashing view handlers may process interrupt callbacks, which requires an ID-less callback.
+  torrent::main_thread::callback([this, lifetime, generation] {
+      auto current = lifetime.lock();
+
+      if (current && *current == generation)
+        emit_changed_now();
+    });
 }
 
 void
@@ -154,11 +164,13 @@ View::emit_changed_now() {
 }
 
 View::~View() {
+  ++*m_changed_generation;
+  m_changed_generation.reset();
+
   if (m_name.empty())
     return;
 
   clear_filter_on();
-  torrent::this_thread::scheduler()->erase(&m_delay_changed);
 }
 
 void
@@ -177,8 +189,6 @@ View::initialize(const std::string& name) {
 
   m_size  = base_type::size();
   m_focus = 0;
-
-  m_delay_changed.slot() = [this]() { emit_changed_now(); };
 }
 
 void

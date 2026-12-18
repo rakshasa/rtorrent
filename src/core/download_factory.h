@@ -7,9 +7,9 @@
 
 #include <functional>
 #include <iosfwd>
+#include <memory>
 
 #include <torrent/object.h>
-#include <torrent/system/scheduler.h>
 
 #include "http_queue.h"
 
@@ -70,6 +70,8 @@ private:
 
   bool                m_commited{};
   bool                m_loaded{};
+  bool                m_load_queued{};
+  bool                m_commit_queued{};
 
   std::string         m_uri;
   bool                m_session{};
@@ -82,9 +84,8 @@ private:
   command_list_type         m_commands;
   torrent::Object::map_type m_variables;
 
-  slot_void                       m_slot_finished;
-  torrent::system::SchedulerEntry m_task_load;
-  torrent::system::SchedulerEntry m_task_commit;
+  slot_void             m_slot_finished;
+  std::shared_ptr<void> m_callback_lifetime{std::make_shared<char>()};
 };
 
 bool is_network_uri(const std::string& uri);

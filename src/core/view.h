@@ -158,8 +158,8 @@ private:
 
   std::chrono::microseconds m_last_changed{};
 
-  signal_void                     m_signal_changed;
-  torrent::system::SchedulerEntry m_delay_changed;
+  signal_void               m_signal_changed;
+  std::shared_ptr<uint64_t> m_changed_generation{std::make_shared<uint64_t>()};
 };
 
 } // namespace core

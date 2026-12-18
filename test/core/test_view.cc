@@ -15,6 +15,7 @@
 #include <torrent/exceptions.h>
 #include <torrent/runtime/download_manager.h>
 #include <torrent/system/scheduler.h>
+#include <torrent/system/thread.h>
 #include <torrent/torrent.h>
 
 #include "command_helpers.h"
@@ -36,8 +37,8 @@ void initialize_command_system();
 
 namespace {
 
-struct TestSchedulerAccess : torrent::system::Scheduler {
-  using torrent::system::Scheduler::perform;
+struct TestThreadAccess : torrent::system::Thread {
+  using torrent::system::Thread::process_events_without_cached_time;
 };
 
 const char* filter_command  = "test.view.filter";
@@ -370,6 +371,30 @@ TestView::test_sort_refuses_view_changes() {
 }
 
 void
+TestView::test_changed_callback_coalesces_and_is_cancelled() {
+  int changed{};
+  auto process = &TestThreadAccess::process_events_without_cached_time;
+
+  {
+    core::View view;
+    view.initialize("deferred-test");
+    view.signal_changed().push_back([&] {
+        torrent::this_thread::thread()->process_interrupt_callbacks();
+        ++changed;
+      });
+    view.set_focus(view.end_visible());
+    view.set_focus(view.end_visible());
+    CPPUNIT_ASSERT_EQUAL(0, changed);
+    (torrent::main_thread::thread()->*process)();
+    CPPUNIT_ASSERT_EQUAL(1, changed);
+    view.set_focus(view.end_visible());
+  }
+
+  (torrent::main_thread::thread()->*process)();
+  CPPUNIT_ASSERT_EQUAL(1, changed);
+}
+
+void
 TestView::test_filter_refuses_view_changes() {
   auto d0 = insert_download();
   auto d1 = insert_download();
@@ -378,9 +403,8 @@ TestView::test_filter_refuses_view_changes() {
   d1->download()->set_bitfield(true);
   d1->data()->slot_initial_hash() = [] {};
   CPPUNIT_ASSERT(d1->download()->hash_check(true));
-  auto perform = &TestSchedulerAccess::perform;
-  static_assert(std::is_same_v<decltype(perform), void (torrent::system::Scheduler::*)(torrent::system::Scheduler::time_type)>);
-  (torrent::this_thread::scheduler()->*perform)(torrent::this_thread::cached_time());
+  auto process = &TestThreadAccess::process_events_without_cached_time;
+  (torrent::main_thread::thread()->*process)();
   CPPUNIT_ASSERT(d1->is_hash_checked());
   CPPUNIT_ASSERT(d1->is_done());
   d1->set_message("sentinel");

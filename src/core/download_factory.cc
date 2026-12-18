@@ -20,6 +20,7 @@
 #include <torrent/runtime/client_config.h>
 #include <torrent/runtime/download_manager.h>
 #include <torrent/runtime/runtime.h>
+#include <torrent/system/callbacks.h>
 #include <torrent/utils/string_manip.h>
 
 #include "control.h"
@@ -90,9 +91,6 @@ is_magnet_uri(const std::string& uri) {
 DownloadFactory::DownloadFactory(Manager* m) :
     m_manager(m) {
 
-  m_task_load.slot() = std::bind(&DownloadFactory::receive_load, this);
-  m_task_commit.slot() = std::bind(&DownloadFactory::receive_commit, this);
-
   // m_variables["connection_leech"] = rpc::call_command("protocol.connection.leech");
   // m_variables["connection_seed"]  = rpc::call_command("protocol.connection.seed");
   m_variables["connection_leech"] = std::string();
@@ -102,8 +100,7 @@ DownloadFactory::DownloadFactory(Manager* m) :
 }
 
 DownloadFactory::~DownloadFactory() {
-  torrent::this_thread::scheduler()->erase(&m_task_load);
-  torrent::this_thread::scheduler()->erase(&m_task_commit);
+  m_callback_lifetime.reset();
 
   delete m_object;
 }
@@ -111,7 +108,19 @@ DownloadFactory::~DownloadFactory() {
 void
 DownloadFactory::load(const std::string& uri) {
   m_uri = uri;
-  torrent::this_thread::scheduler()->wait_for(&m_task_load, 0ms);
+
+  if (m_load_queued)
+    throw torrent::internal_error("DownloadFactory::load() called while load is queued.");
+
+  m_load_queued = true;
+  std::weak_ptr<void> lifetime = m_callback_lifetime;
+  torrent::main_thread::callback([this, lifetime] {
+      if (lifetime.expired())
+        return;
+
+      m_load_queued = false;
+      receive_load();
+    });
 }
 
 // This function must be called before DownloadFactory::commit().
@@ -126,7 +135,18 @@ DownloadFactory::load_raw_data(const std::string& input) {
 
 void
 DownloadFactory::commit() {
-  torrent::this_thread::scheduler()->wait_for(&m_task_commit, 0ms);
+  if (m_commit_queued)
+    throw torrent::internal_error("DownloadFactory::commit() called while commit is queued.");
+
+  m_commit_queued = true;
+  std::weak_ptr<void> lifetime = m_callback_lifetime;
+  torrent::main_thread::callback([this, lifetime] {
+      if (lifetime.expired())
+        return;
+
+      m_commit_queued = false;
+      receive_commit();
+    });
 }
 
 void

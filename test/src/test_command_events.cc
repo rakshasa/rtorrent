@@ -56,8 +56,8 @@ struct WindowSlots : display::Window {
   static auto adjust() { return m_slot_adjust; }
 };
 
-struct SchedulerAccess : torrent::system::Scheduler {
-  using torrent::system::Scheduler::perform;
+struct ThreadAccess : torrent::system::Thread {
+  using torrent::system::Thread::process_events_without_cached_time;
 };
 
 class TemporaryTorrent {
@@ -111,8 +111,8 @@ resume_torrent(int64_t mtime) {
 
 void
 perform_scheduled() {
-  auto perform = &SchedulerAccess::perform;
-  (torrent::this_thread::scheduler()->*perform)(torrent::this_thread::cached_time());
+  auto process = &ThreadAccess::process_events_without_cached_time;
+  (torrent::main_thread::thread()->*process)();
 }
 
 const char*                                             event_command = "test.command_events.event";
@@ -241,8 +241,8 @@ mark_hash_checked(core::Download* download, bool complete) {
   auto callback = download->data()->slot_initial_hash();
   download->data()->slot_initial_hash() = [] {};
   CPPUNIT_ASSERT(download->download()->hash_check(true));
-  auto perform = &SchedulerAccess::perform;
-  (torrent::this_thread::scheduler()->*perform)(torrent::this_thread::cached_time());
+  auto process = &ThreadAccess::process_events_without_cached_time;
+  (torrent::main_thread::thread()->*process)();
   download->data()->slot_initial_hash() = callback;
   CPPUNIT_ASSERT(download->is_hash_checked());
   CPPUNIT_ASSERT_EQUAL(complete, download->is_done());
@@ -327,6 +327,19 @@ TestCommandEvents::setUp() {
   hash_failed_events = 0;
   closed_events = 0;
   erase_on.clear();
+}
+
+void
+TestCommandEvents::test_factory_rejects_duplicate_and_cancels_pending() {
+  {
+    core::DownloadFactory factory(control->core());
+    factory.load("/no-such-torrent");
+    factory.commit();
+    CPPUNIT_ASSERT_THROW(factory.load("/no-such-torrent"), torrent::internal_error);
+    CPPUNIT_ASSERT_THROW(factory.commit(), torrent::internal_error);
+  }
+
+  perform_scheduled();
 }
 
 void

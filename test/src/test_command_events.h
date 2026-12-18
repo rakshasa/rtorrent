@@ -51,6 +51,7 @@ class TestCommandEvents : public test_fixture {
   CPPUNIT_TEST(test_session_load_resume_progress);
   CPPUNIT_TEST(test_load_reports_failing_inserted_new);
   CPPUNIT_TEST(test_load_with_erasing_and_failing_inserted_new);
+  CPPUNIT_TEST(test_factory_rejects_duplicate_and_cancels_pending);
 
   CPPUNIT_TEST_SUITE_END();
 
@@ -58,6 +59,7 @@ public:
   void setUp();
   void tearDown();
 
+  void test_factory_rejects_duplicate_and_cancels_pending();
   void test_start_tied_with_erasing_handlers();
   void test_stop_untied_with_erasing_handlers();
   void test_close_untied_with_erasing_handlers();
