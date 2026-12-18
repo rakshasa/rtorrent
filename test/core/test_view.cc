@@ -373,17 +373,23 @@ TestView::test_sort_refuses_view_changes() {
 void
 TestView::test_changed_callback_coalesces_and_is_cancelled() {
   int changed{};
+  std::string order;
   auto process = &TestThreadAccess::process_events_without_cached_time;
 
   {
     core::View view;
     view.initialize("deferred-test");
-    view.signal_changed().push_back([&] { ++changed; });
+    view.signal_changed().push_back([&] {
+        ++changed;
+        order += 'v';
+      });
     view.set_focus(view.end_visible());
+    torrent::main_thread::callback([&] { order += 'x'; });
     view.set_focus(view.end_visible());
     CPPUNIT_ASSERT_EQUAL(0, changed);
     (torrent::main_thread::thread()->*process)();
     CPPUNIT_ASSERT_EQUAL(1, changed);
+    CPPUNIT_ASSERT_EQUAL(std::string("vx"), order);
     view.set_focus(view.end_visible());
   }
 

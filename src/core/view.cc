@@ -145,7 +145,7 @@ View::check_unlocked() {
 
 void
 View::emit_changed() {
-  torrent::main_thread::replace_callback(m_callback_changed, [this] { emit_changed_now(); });
+  torrent::main_thread::ensure_callback(m_callback_changed, [this] { emit_changed_now(); });
 }
 
 void
