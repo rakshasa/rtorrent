@@ -33,6 +33,7 @@
 #include "core/download_factory.h"
 #include "core/http_queue.h"
 #include "core/view.h"
+#include "core/view_manager.h"
 
 #include <torrent/runtime/client_config.h>
 
@@ -149,6 +150,7 @@ Manager::cleanup() {
   // any more.
 
   m_download_list->clear();
+  control->view_manager()->clear();
 
   torrent::cleanup();
 }
