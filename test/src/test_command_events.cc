@@ -416,8 +416,6 @@ TestCommandEvents::test_session_load_resume_progress() {
   factory->set_session(true);
   factory->slot_finished([factory]() { delete factory; });
   factory->load(file.path());
-  factory->load(file.path());
-  factory->commit();
   factory->commit();
   perform_scheduled();
 

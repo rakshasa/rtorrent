@@ -100,7 +100,7 @@ DownloadFactory::DownloadFactory(Manager* m) :
 }
 
 DownloadFactory::~DownloadFactory() {
-  torrent::main_thread::cancel_callbacks({m_callback_load, m_callback_commit});
+  torrent::main_thread::cancel_callback(m_callback_id);
 
   delete m_object;
 }
@@ -109,7 +109,7 @@ void
 DownloadFactory::load(const std::string& uri) {
   m_uri = uri;
 
-  torrent::main_thread::replace_callback(m_callback_load, [this] { receive_load(); });
+  torrent::main_thread::callback(m_callback_id, [this] { receive_load(); });
 }
 
 // This function must be called before DownloadFactory::commit().
@@ -124,7 +124,7 @@ DownloadFactory::load_raw_data(const std::string& input) {
 
 void
 DownloadFactory::commit() {
-  torrent::main_thread::replace_callback(m_callback_commit, [this] { receive_commit(); });
+  torrent::main_thread::callback(m_callback_id, [this] { receive_commit(); });
 }
 
 void

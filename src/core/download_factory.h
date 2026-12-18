@@ -84,8 +84,7 @@ private:
   torrent::Object::map_type m_variables;
 
   slot_void                    m_slot_finished;
-  torrent::system::callback_id m_callback_load{torrent::system::make_callback_id()};
-  torrent::system::callback_id m_callback_commit{torrent::system::make_callback_id()};
+  torrent::system::callback_id m_callback_id{torrent::system::make_callback_id()};
 };
 
 bool is_network_uri(const std::string& uri);

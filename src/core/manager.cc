@@ -65,9 +65,7 @@ Manager::Manager()
 }
 
 Manager::~Manager() {
-  if (m_task_hashing_changed.is_scheduled())
-    torrent::this_thread::scheduler()->erase(&m_task_hashing_changed);
-
+  torrent::this_thread::scheduler()->erase(&m_task_hashing_changed);
   torrent::Throttle::destroy_throttle(m_throttles["NULL"].first);
 }
 
