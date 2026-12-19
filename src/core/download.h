@@ -89,6 +89,7 @@ public:
   void                set_directory(const std::string& path);
   void                set_initial_directory(const std::string& path);
   void                set_base_directory(const std::string& path);
+  void                set_initial_base_directory(const std::string& path);
 
   void                set_throttle_name(const std::string& name);
 
@@ -107,6 +108,8 @@ private:
   void                receive_tracker_msg(std::string msg);
 
   void                receive_chunk_failed(uint32_t idx);
+
+  std::string         make_base_directory(const std::string& path) const;
 
   // Store the FileList instance so we can use slots etc on it.
   download_type       m_download;

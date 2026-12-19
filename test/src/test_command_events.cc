@@ -80,20 +80,37 @@ public:
   ~TemporaryTorrent() {
     ::unlink(m_path.c_str());
     ::unlink((m_path + ".libtorrent_resume").c_str());
+    ::unlink((m_path + ".rtorrent").c_str());
   }
 
   const std::string& path() const { return m_path; }
+
+  void write_sidecar(const char* suffix, const torrent::Object& data) const {
+    std::ofstream output(m_path + suffix, std::ios::binary);
+    output << data;
+    output.close();
+    CPPUNIT_ASSERT(output.good());
+  }
 
 private:
   std::string m_path;
 };
 
 std::string
-resume_torrent(int64_t mtime) {
+resume_torrent(int64_t mtime, const char* filename = nullptr) {
   auto root = torrent::Object::create_map();
   auto info = torrent::Object::create_map();
   info.insert_key("name", "resume-test");
-  info.insert_key("length", int64_t{16});
+
+  if (filename == nullptr) {
+    info.insert_key("length", int64_t{16});
+  } else {
+    auto& files = info.insert_key("files", torrent::Object::create_list());
+    auto& file  = files.insert_back(torrent::Object::create_map());
+    file.insert_key("length", int64_t{16});
+    file.insert_key("path", torrent::Object::create_list()).insert_back(filename);
+  }
+
   info.insert_key("piece length", int64_t{262144});
   info.insert_key("pieces", std::string(20, char(0)));
   root.insert_key("info", info);
@@ -404,13 +421,17 @@ TestCommandEvents::test_load_resume_progress() {
 
 void
 TestCommandEvents::test_session_load_resume_progress() {
-  TemporaryTorrent file(resume_torrent(-4));
+  if (!rpc::commands.has("d.directory_base.set"))
+    CMD_REDIRECT("d.directory_base.set", "d.directory.base.set");
+
+  TemporaryTorrent file(resume_torrent(-4, "file.bin"));
   auto sidecar = torrent::Object::create_map();
   sidecar.insert_key("bitfield", int64_t{0});
-  std::ofstream output(file.path() + ".libtorrent_resume", std::ios::binary);
-  output << sidecar;
-  output.close();
-  CPPUNIT_ASSERT(output.good());
+  file.write_sidecar(".libtorrent_resume", sidecar);
+
+  auto rtorrent = torrent::Object::create_map();
+  rtorrent.insert_key("directory", "/etc");
+  file.write_sidecar(".rtorrent", rtorrent);
 
   auto factory = new core::DownloadFactory(control->core());
   factory->set_session(true);
@@ -420,8 +441,11 @@ TestCommandEvents::test_session_load_resume_progress() {
   perform_scheduled();
 
   CPPUNIT_ASSERT_EQUAL(size_t{1}, control->core()->download_list()->size());
-  const auto& resume = control->core()->download_list()->begin()->get()->bencode()->get_key("libtorrent_resume");
+  auto*       download = control->core()->download_list()->begin()->get();
+  const auto& resume   = download->bencode()->get_key("libtorrent_resume");
   CPPUNIT_ASSERT_EQUAL(int64_t{0}, resume.get_key_value("bitfield"));
+  CPPUNIT_ASSERT(download->file_list()->is_multi_file());
+  CPPUNIT_ASSERT_EQUAL(std::string("/etc"), rpc::call_command_string("d.directory", rpc::make_target(download)));
 }
 
 void
