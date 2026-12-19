@@ -52,13 +52,19 @@ contains_directory(const std::filesystem::path& parent, const std::filesystem::p
 }
 
 void
-validate_directory(const std::string& path) {
+validate_directory(const std::string& path, bool is_multi_file) {
   if (path.empty() || path.find('\0') != std::string::npos)
     throw torrent::input_error("Invalid download directory, cannot be empty or contain null characters.");
 
   auto* home = std::getenv("HOME");
 
-  const std::array<std::pair<std::string, bool>, 16> protected_directories{{
+  struct directory_entry {
+    std::string path;
+    bool        include_children;
+    bool        allow_single_file{};
+  };
+
+  const std::array<directory_entry, 16> protected_directories{{
       // These implicitly protect root.
       {"/etc",   true},
       {"/boot",  true},
@@ -75,18 +81,21 @@ validate_directory(const std::string& path) {
       {session_thread::session_path(), true},
       {control->core()->magnet_path(), true},
 
-      {rpc::call_command_string("directory.default"), false},
+      {rpc::call_command_string("directory.default"), false, true},
 
       {home != nullptr ? home : "", false}
     }};
 
   auto directory = normalize_directory(path);
 
-  for (const auto& [protected_path, include_children] : protected_directories) {
+  for (const auto& [protected_path, include_children, allow_single_file] : protected_directories) {
     if (protected_path.empty())
       continue;
 
     auto protected_directory = normalize_directory(protected_path);
+
+    if (allow_single_file && !is_multi_file && directory == protected_directory)
+      continue;
 
     if (contains_directory(directory, protected_directory))
       throw torrent::input_error("Download directory is protected: '" + protected_path + "'.");
@@ -190,26 +199,33 @@ Download::set_throttle_name(const std::string& name) {
   m_download.bencode()->get_key("rtorrent").insert_key("throttle_name", name);
 }
 
+std::string
+Download::make_base_directory(const std::string& path) const {
+  if (!m_download.file_list()->is_multi_file())
+    return path;
+
+  if (path.empty() || path.back() == '/')
+    return path + m_download.info()->name_sanitized();
+
+  return path + "/" + m_download.info()->name_sanitized();
+}
+
 void
 Download::set_directory(const std::string& path) {
-  validate_directory(path);
-  set_initial_directory(path);
+  set_base_directory(path.empty() ? path : make_base_directory(path));
 }
 
 void
 Download::set_initial_directory(const std::string& path) {
-  if (!m_download.file_list()->is_multi_file())
-    return set_base_directory(path);
-
-  if (path.empty() || *path.rbegin() == '/')
-    return set_base_directory(path + m_download.info()->name_sanitized());
-
-  set_base_directory(path + "/" + m_download.info()->name_sanitized());
+  set_initial_base_directory(make_base_directory(path));
 }
 
 void
 Download::set_base_directory(const std::string& path) {
   View::check_unlocked();
+
+  auto* file_list = m_download.file_list();
+  validate_directory(path, file_list->is_multi_file());
 
   // If the download is open, hashed and has completed chunks make
   // sure to verify that the download files are still present.
@@ -220,7 +236,6 @@ Download::set_base_directory(const std::string& path) {
   // 'd.directory_base.set' may be used.
 
   torrent::utils::FileStat file_stat;
-  torrent::FileList*       file_list = m_download.file_list();
 
   if (is_hash_checked() && file_list->completed_chunks() != 0 &&
 
@@ -237,8 +252,12 @@ Download::set_base_directory(const std::string& path) {
   if (!control->core()->download_list()->close_files(this))
     throw torrent::input_error("Cannot change the directory after a download callback changed its state.");
 
-  file_list->set_root_dir(expand_path(path));
+  set_initial_base_directory(path);
+}
 
+void
+Download::set_initial_base_directory(const std::string& path) {
+  m_download.file_list()->set_root_dir(expand_path(path));
   bencode()->get_key("rtorrent").insert_key("directory", path);
 }
 

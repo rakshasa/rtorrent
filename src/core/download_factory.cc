@@ -314,7 +314,7 @@ DownloadFactory::receive_success() {
   }
 
   if (rtorrent->has_key_string("directory")) {
-    rpc::call_command("d.directory_base.set", rtorrent->get_key("directory"), rpc::make_target(download));
+    download->set_initial_base_directory(rtorrent->get_key_string("directory"));
 
   } else if (download->download()->info()->is_meta_download()) {
     auto& metadata_path = control->core()->magnet_path();

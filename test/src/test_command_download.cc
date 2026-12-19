@@ -161,48 +161,79 @@ TestCommandDownload::test_empty_file_list_base_path() {
 
 void
 TestCommandDownload::test_directory_validation() {
-  session::ThreadSession::create_thread();
   if (!rpc::commands.has("directory.default"))
     initialize_command_local();
 
+  const auto old_default = rpc::call_command_string("directory.default");
+  const auto old_magnet  = control->core()->magnet_path();
+
   char temp[] = "/tmp/rtorrent_directory_XXXXXX";
   CPPUNIT_ASSERT(mkdtemp(temp) != nullptr);
-  const std::string root = resolve_path(temp);
-  const auto old_default = rpc::call_command_string("directory.default");
-  const auto old_magnet = control->core()->magnet_path();
-  rpc::call_command("directory.default.set", root + "/default/download");
+  const auto link = std::string(temp) + "/link";
+  torrent::utils::scope_guard cleanup([&] {
+    rpc::call_command("directory.default.set", old_default);
+    control->core()->set_magnet_path(old_magnet);
+    session::ThreadSession::destroy_thread();
+    unlink(link.c_str());
+    rmdir(temp);
+  });
+
+  const auto root        = resolve_path_or_throw(temp);
+  const auto default_dir = root + "/default/download";
+  session::ThreadSession::create_thread();
+  rpc::call_command("directory.default.set", default_dir);
   session_thread::manager()->set_path(root + "/session/data");
   control->core()->set_magnet_path(root + "/magnet/data");
-  CPPUNIT_ASSERT_EQUAL(0, symlink("/etc", (root + "/link").c_str()));
+  CPPUNIT_ASSERT_EQUAL(0, symlink("/etc", link.c_str()));
 
-  auto* download = insert_download(&m_list, "directory-test.bin");
-  for (const auto& invalid : std::vector<std::string>{
-         "", "/", "/etc", "/etc/ssh", root, root + "/default",
-         root + "/default/download", root + "/session", root + "/session/data",
-         root + "/magnet", root + "/magnet/data",
-         root + "/link/missing", root + "/other/../session", std::string("x\0y", 3)}) {
-    CPPUNIT_ASSERT_THROW(download->set_directory(invalid), torrent::input_error);
-  }
+  auto* download = insert_download(&m_list, "download");
+  download->set_directory(default_dir);
+  CPPUNIT_ASSERT_EQUAL(default_dir, download->file_list()->root_dir());
+
+  std::vector<std::string> invalid_paths{
+    "", "/", "/etc", "/etc/ssh", root, root + "/default",
+    root + "/session", root + "/session/data", root + "/magnet", root + "/magnet/data",
+    root + "/link/missing", root + "/other/../session", std::string("x\0y", 3)};
 
   const char* home = std::getenv("HOME");
   if (home != nullptr && *home != '\0') {
+    invalid_paths.emplace_back(home);
+    rpc::call_command("directory.default.set", home);
     CPPUNIT_ASSERT_THROW(download->set_directory(home), torrent::input_error);
+    rpc::call_command("directory.default.set", default_dir);
     download->set_directory(std::string(home) + "/rtorrent-unusual-download");
   }
 
-  download->set_directory(root + "/default/download/child");
-  download->set_directory(root + "/default-sibling");
-  download->set_initial_directory(root + "/default/download");
-  download->file_list()->set_multi_file(true);
-  download->set_initial_directory(root + "/default/download");
-  CPPUNIT_ASSERT_EQUAL(root + "/default/download/directory-test.bin", download->file_list()->root_dir());
-  download->file_list()->set_multi_file(false);
+  for (const auto& invalid : invalid_paths)
+    CPPUNIT_ASSERT_THROW(download->set_directory(invalid), torrent::input_error);
 
-  rpc::call_command("directory.default.set", old_default);
-  control->core()->set_magnet_path(old_magnet);
-  session::ThreadSession::destroy_thread();
-  unlink((root + "/link").c_str());
-  rmdir(root.c_str());
+  download->set_directory(default_dir + "/child");
+  download->set_directory(root + "/default-sibling");
+  download->set_base_directory(default_dir + "/");
+  CPPUNIT_ASSERT_EQUAL(default_dir, download->file_list()->root_dir());
+
+  download->file_list()->set_multi_file(true);
+  download->set_directory(default_dir);
+  CPPUNIT_ASSERT_EQUAL(default_dir + "/download", download->file_list()->root_dir());
+  CPPUNIT_ASSERT_THROW(download->set_directory(""), torrent::input_error);
+  CPPUNIT_ASSERT_THROW(download->set_directory(root + "/default/"), torrent::input_error);
+
+  download->download()->open();
+  CPPUNIT_ASSERT_THROW(download->set_base_directory(default_dir), torrent::input_error);
+  CPPUNIT_ASSERT(download->is_open());
+  download->download()->close();
+
+  for (const auto& invalid : invalid_paths)
+    CPPUNIT_ASSERT_THROW(download->set_base_directory(invalid), torrent::input_error);
+
+  CPPUNIT_ASSERT_EQUAL(default_dir + "/download", download->file_list()->root_dir());
+  CPPUNIT_ASSERT_EQUAL(default_dir + "/download", download->bencode()->get_key("rtorrent").get_key_string("directory"));
+
+  download->set_initial_directory(root + "/other/");
+  CPPUNIT_ASSERT_EQUAL(root + "/other/download", download->file_list()->root_dir());
+  download->set_initial_directory("");
+  CPPUNIT_ASSERT_EQUAL(std::string("download"), download->file_list()->root_dir());
+  download->file_list()->set_multi_file(false);
 }
 
 void

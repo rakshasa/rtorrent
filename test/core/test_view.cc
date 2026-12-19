@@ -401,7 +401,7 @@ void
 TestView::test_filter_refuses_view_changes() {
   auto d0 = insert_download();
   auto d1 = insert_download();
-  d1->set_base_directory("/dev/null");
+  d1->set_initial_directory("/dev/null");
   d1->download()->open();
   d1->download()->set_bitfield(true);
   d1->data()->slot_initial_hash() = [] {};
