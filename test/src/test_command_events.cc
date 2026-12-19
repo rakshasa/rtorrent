@@ -56,6 +56,10 @@ struct WindowSlots : display::Window {
   static auto adjust() { return m_slot_adjust; }
 };
 
+struct ThreadAccess : torrent::system::Thread {
+  using torrent::system::Thread::process_events_without_cached_time;
+};
+
 struct SchedulerAccess : torrent::system::Scheduler {
   using torrent::system::Scheduler::perform;
 };
@@ -111,6 +115,13 @@ resume_torrent(int64_t mtime) {
 
 void
 perform_scheduled() {
+  auto process = &ThreadAccess::process_events_without_cached_time;
+  (torrent::main_thread::thread()->*process)();
+}
+
+void
+perform_hashing_changed(core::View* view) {
+  view->signal_changed().front()();
   auto perform = &SchedulerAccess::perform;
   (torrent::this_thread::scheduler()->*perform)(torrent::this_thread::cached_time());
 }
@@ -241,8 +252,8 @@ mark_hash_checked(core::Download* download, bool complete) {
   auto callback = download->data()->slot_initial_hash();
   download->data()->slot_initial_hash() = [] {};
   CPPUNIT_ASSERT(download->download()->hash_check(true));
-  auto perform = &SchedulerAccess::perform;
-  (torrent::this_thread::scheduler()->*perform)(torrent::this_thread::cached_time());
+  auto process = &ThreadAccess::process_events_without_cached_time;
+  (torrent::main_thread::thread()->*process)();
   download->data()->slot_initial_hash() = callback;
   CPPUNIT_ASSERT(download->is_hash_checked());
   CPPUNIT_ASSERT_EQUAL(complete, download->is_done());
@@ -327,6 +338,17 @@ TestCommandEvents::setUp() {
   hash_failed_events = 0;
   closed_events = 0;
   erase_on.clear();
+}
+
+void
+TestCommandEvents::test_factory_cancels_pending() {
+  {
+    core::DownloadFactory factory(control->core());
+    factory.load("/no-such-torrent");
+    factory.commit();
+  }
+
+  perform_scheduled();
 }
 
 void
@@ -852,6 +874,36 @@ TestCommandEvents::test_clear_closes_the_rest_after_failed_close() {
 }
 
 void
+TestCommandEvents::test_hashing_view_defers_hashing_pass() {
+  core::Manager manager;
+  auto hashing = *control->view_manager()->insert("hashing");
+  auto downloads = insert_downloads(1, missing_file, manager.download_list(), 0, 1);
+  manager.set_hashing_view(hashing);
+
+  hashing->set_focus(hashing->end_visible());
+  CPPUNIT_ASSERT(!downloads[0]->is_open());
+  perform_scheduled();
+  CPPUNIT_ASSERT(downloads[0]->is_open());
+
+  downloads[0]->download()->close();
+  manager.download_list()->clear();
+}
+
+void
+TestCommandEvents::test_destroy_manager_cancels_hashing_pass() {
+  auto hashing = *control->view_manager()->insert("hashing");
+
+  {
+    core::Manager manager;
+    manager.set_hashing_view(hashing);
+    hashing->signal_changed().front()();
+  }
+
+  auto perform = &SchedulerAccess::perform;
+  (torrent::this_thread::scheduler()->*perform)(torrent::this_thread::cached_time());
+}
+
+void
 TestCommandEvents::test_hashing_pass_stops_after_view_change() {
   core::Manager manager;
   auto hashing = *control->view_manager()->insert("hashing");
@@ -862,7 +914,7 @@ TestCommandEvents::test_hashing_pass_stops_after_view_change() {
       manager.download_list()->erase_ptr(downloads[2]);
   };
 
-  hashing->signal_changed().front()();
+  perform_hashing_changed(hashing);
 
   CPPUNIT_ASSERT_MESSAGE(downloads[0]->message(), downloads[0]->is_open());
   CPPUNIT_ASSERT(!downloads[1]->is_open());
@@ -885,7 +937,7 @@ TestCommandEvents::test_hashing_pass_stops_after_same_size_view_change() {
     }
   };
 
-  hashing->signal_changed().front()();
+  perform_hashing_changed(hashing);
 
   CPPUNIT_ASSERT_MESSAGE(downloads[0]->message(), downloads[0]->is_open());
   CPPUNIT_ASSERT(!downloads[1]->is_open());
@@ -910,7 +962,7 @@ TestCommandEvents::test_hashing_pass_logs_failure_after_view_change() {
     }
   };
 
-  hashing->signal_changed().front()();
+  perform_hashing_changed(hashing);
 
   CPPUNIT_ASSERT(!downloads[1]->is_open());
   CPPUNIT_ASSERT_MESSAGE(captured_log, captured_log.find("hashing failed : controlled hashing failure") != std::string::npos);
@@ -930,7 +982,7 @@ TestCommandEvents::test_hashing_pass_skips_downloads_removed_by_callbacks() {
       hashing->set_not_visible(downloads[2]);
     });
 
-  hashing->signal_changed().front()();
+  perform_hashing_changed(hashing);
 
   CPPUNIT_ASSERT(downloads[0]->is_open());
   CPPUNIT_ASSERT(!downloads[2]->is_open());
@@ -955,7 +1007,7 @@ TestCommandEvents::test_hashing_pass_runs_callbacks_between_downloads() {
       torrent::this_thread::thread()->callback_interrupt([&]() { manager.download_list()->erase_ptr(downloads[2]); });
   };
 
-  hashing->signal_changed().front()();
+  perform_hashing_changed(hashing);
 
   CPPUNIT_ASSERT(downloads[0]->is_open());
   CPPUNIT_ASSERT(downloads[1]->is_open());
@@ -982,14 +1034,14 @@ TestCommandEvents::test_hashing_pass_leaves_added_downloads_for_the_next_call() 
       added = insert_downloads(1, missing_file, manager.download_list(), 2, 1)[0];
     });
 
-  hashing->signal_changed().front()();
+  perform_hashing_changed(hashing);
 
   CPPUNIT_ASSERT(added != nullptr);
   CPPUNIT_ASSERT(downloads[0]->is_open());
   CPPUNIT_ASSERT(downloads[1]->is_open());
   CPPUNIT_ASSERT(!added->is_open());
 
-  hashing->signal_changed().front()();
+  perform_hashing_changed(hashing);
 
   CPPUNIT_ASSERT(added->is_open());
 
@@ -1079,7 +1131,7 @@ TestCommandEvents::test_hashing_pass_stops_after_reallocated_view() {
     }
   };
 
-  hashing->signal_changed().front()();
+  perform_hashing_changed(hashing);
 
   CPPUNIT_ASSERT(moved);
   CPPUNIT_ASSERT_EQUAL(size_t(5), hashing->size_visible());
@@ -1108,7 +1160,7 @@ TestCommandEvents::test_hashing_pass_survives_hidden_additions_in_opened_handler
     moved = storage() != original_storage;
   };
 
-  hashing->signal_changed().front()();
+  perform_hashing_changed(hashing);
 
   CPPUNIT_ASSERT(moved);
   CPPUNIT_ASSERT_EQUAL(size_t(5), hashing->size_visible());

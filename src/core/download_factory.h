@@ -7,9 +7,10 @@
 
 #include <functional>
 #include <iosfwd>
+#include <memory>
 
 #include <torrent/object.h>
-#include <torrent/system/scheduler.h>
+#include <torrent/system/callbacks.h>
 
 #include "http_queue.h"
 
@@ -82,9 +83,8 @@ private:
   command_list_type         m_commands;
   torrent::Object::map_type m_variables;
 
-  slot_void                       m_slot_finished;
-  torrent::system::SchedulerEntry m_task_load;
-  torrent::system::SchedulerEntry m_task_commit;
+  slot_void                    m_slot_finished;
+  torrent::system::callback_id m_callback_id{torrent::system::make_callback_id()};
 };
 
 bool is_network_uri(const std::string& uri);

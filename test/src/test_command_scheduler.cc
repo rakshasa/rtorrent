@@ -40,11 +40,8 @@ void initialize_command_ui();
 
 namespace {
 
-struct SchedulerAccess : torrent::system::Scheduler {
-  using torrent::system::Scheduler::perform;
-};
-
 struct ThreadAccess : torrent::system::Thread {
+  using torrent::system::Thread::process_events_without_cached_time;
   using torrent::system::Thread::set_cached_time;
 };
 
@@ -105,8 +102,8 @@ mark_hash_checked(core::Download* download) {
 
   CPPUNIT_ASSERT(download->download()->hash_check(true));
 
-  auto perform = &SchedulerAccess::perform;
-  (torrent::this_thread::scheduler()->*perform)(torrent::this_thread::cached_time());
+  auto process = &ThreadAccess::process_events_without_cached_time;
+  (torrent::main_thread::thread()->*process)();
 
   download->data()->slot_initial_hash() = callback;
   CPPUNIT_ASSERT(download->is_hash_checked());
