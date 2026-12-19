@@ -1,2 +1,3 @@
-EXTRA_DIST= \
-	rtorrent.rc
+EXTRA_DIST = \
+	rtorrent.rc \
+	manual/download_activity.md
