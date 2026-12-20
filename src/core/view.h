@@ -75,6 +75,7 @@ public:
 
   void insert(const std::shared_ptr<Download>& download) { base_type::push_back(download); }
   void erase(Download* download);
+  void clear();
 
   // Throws while a filter or sort command runs, as changing views or downloads
   // then would invalidate the iterators of the running algorithm.

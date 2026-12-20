@@ -195,6 +195,15 @@ View::erase(Download* download) {
 }
 
 void
+View::clear() {
+  torrent::main_thread::cancel_callback(m_callback_changed);
+
+  base_type::clear();
+  m_size  = 0;
+  m_focus = 0;
+}
+
+void
 View::set_visible(Download* download) {
   check_unlocked();
 

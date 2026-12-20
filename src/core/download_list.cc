@@ -72,6 +72,9 @@ DownloadList::clear() {
     }
   }
 
+  for (auto v : *control->view_manager())
+    v->clear();
+
   while (!empty()) {
     auto download = base_type::pop_back();
 
