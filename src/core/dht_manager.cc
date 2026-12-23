@@ -298,14 +298,15 @@ DhtManager::log_protocol_statistics(bool force, const char* family,
 
   if ((force && stats.cycle != previous.cycle) || (stats.cycle == 3 && previous.cycle != 3) ||
       stats.cycle > previous.cycle + 7) {
-    char buffer[256];
+    char buffer[384];
     snprintf(buffer, sizeof(buffer),
-             "DHT %s statistics: %u queries in, %u queries out, %u queries retried, %u replies received, "
+             "DHT %s statistics: %u queries in, %u queries out, %u queries retried, %u replies sent, %u replies received, "
              "%u known nodes in %u buckets, %u peers (highest: %u) tracked in %u torrents.",
              family,
              delta(stats.queries_received, previous.queries_received),
              delta(stats.queries_sent, previous.queries_sent),
              delta(stats.queries_retried, previous.queries_retried),
+             delta(stats.replies_sent, previous.replies_sent),
              delta(stats.replies_received, previous.replies_received),
              stats.num_nodes,
              stats.num_buckets,
@@ -338,6 +339,7 @@ DhtManager::dht_statistics() {
     dhtStats.insert_key("queries_received", stats.queries_received);
     dhtStats.insert_key("queries_sent",     stats.queries_sent);
     dhtStats.insert_key("queries_retried",  stats.queries_retried);
+    dhtStats.insert_key("replies_sent",     stats.replies_sent);
     dhtStats.insert_key("replies_received", stats.replies_received);
     dhtStats.insert_key("errors_received",  stats.errors_received);
     dhtStats.insert_key("errors_caught",    stats.errors_caught);
@@ -355,6 +357,7 @@ DhtManager::dht_statistics() {
     dhtStats.insert_key("queries_received6", stats6.queries_received);
     dhtStats.insert_key("queries_sent6",     stats6.queries_sent);
     dhtStats.insert_key("queries_retried6",  stats6.queries_retried);
+    dhtStats.insert_key("replies_sent6",     stats6.replies_sent);
     dhtStats.insert_key("replies_received6", stats6.replies_received);
     dhtStats.insert_key("nodes6",            stats6.num_nodes);
     dhtStats.insert_key("buckets6",          stats6.num_buckets);

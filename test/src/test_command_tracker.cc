@@ -90,6 +90,8 @@ TestCommandTracker::test_dht_statistics_retries() {
   CPPUNIT_ASSERT(stats.has_key_value("queries_retried6"));
   CPPUNIT_ASSERT_EQUAL(int64_t{0}, stats.get_key_value("queries_retried"));
   CPPUNIT_ASSERT_EQUAL(int64_t{0}, stats.get_key_value("queries_retried6"));
+  CPPUNIT_ASSERT_EQUAL(int64_t{0}, stats.get_key_value("replies_sent"));
+  CPPUNIT_ASSERT_EQUAL(int64_t{0}, stats.get_key_value("replies_sent6"));
   CPPUNIT_ASSERT(stats.has_key_value("queries_sent"));
   CPPUNIT_ASSERT(stats.has_key_value("queries_sent6"));
 
@@ -109,6 +111,7 @@ TestCommandTracker::test_dht_statistics_logging_families() {
   stats.v4.cycle = 3;
   stats.v4.queries_sent = 10;
   stats.v4.queries_retried = 2;
+  stats.v4.replies_sent = 7;
   CPPUNIT_ASSERT(manager.log_statistics(false, stats));
 
   stats.v6.cycle = 2;
@@ -116,12 +119,14 @@ TestCommandTracker::test_dht_statistics_logging_families() {
   stats.v6.cycle = 3;
   stats.v6.queries_sent = 15;
   stats.v6.queries_retried = 4;
+  stats.v6.replies_sent = 9;
   CPPUNIT_ASSERT(!manager.log_statistics(false, stats));
   CPPUNIT_ASSERT(!manager.log_statistics(false, stats));
 
   stats.v4.cycle = 4;
   stats.v4.queries_sent = 13;
   stats.v4.queries_retried = 3;
+  stats.v4.replies_sent = 12;
   CPPUNIT_ASSERT(!manager.log_statistics(true, stats));
 
   auto* log = control->core()->log_complete();
@@ -132,10 +137,10 @@ TestCommandTracker::test_dht_statistics_logging_families() {
   unsigned int count6{};
 
   for (const auto& entry : *log) {
-    found4 = found4 || entry.message.find("DHT IPv4 statistics: 0 queries in, 10 queries out, 2 queries retried") != std::string::npos;
-    found_delta = found_delta || entry.message.find("DHT IPv4 statistics: 0 queries in, 3 queries out, 1 queries retried") != std::string::npos;
+    found4 = found4 || entry.message.find("DHT IPv4 statistics: 0 queries in, 10 queries out, 2 queries retried, 7 replies sent") != std::string::npos;
+    found_delta = found_delta || entry.message.find("DHT IPv4 statistics: 0 queries in, 3 queries out, 1 queries retried, 5 replies sent") != std::string::npos;
 
-    if (entry.message.find("DHT IPv6 statistics: 0 queries in, 15 queries out, 4 queries retried") != std::string::npos) {
+    if (entry.message.find("DHT IPv6 statistics: 0 queries in, 15 queries out, 4 queries retried, 9 replies sent") != std::string::npos) {
       found6 = true;
       ++count6;
     }
