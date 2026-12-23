@@ -102,12 +102,8 @@ DhtManager::start_dht() {
 
   torrent::this_thread::scheduler()->wait_for_ceil_seconds(&m_update_timeout, 60s);
 
-  m_dhtPrevCycle = 0;
-  m_dhtPrevQueriesSent = 0;
-  m_dhtPrevRepliesReceived = 0;
-  m_dhtPrevQueriesReceived = 0;
-  m_dhtPrevBytesUp = 0;
-  m_dhtPrevBytesDown = 0;
+  m_log_v4 = {};
+  m_log_v6 = {};
 }
 
 void
@@ -234,58 +230,83 @@ DhtManager::update() {
 
 bool
 DhtManager::log_statistics(bool force) {
-  auto stats = torrent::runtime::network_manager()->dht_controller()->get_statistics();
+  return log_statistics(force, torrent::runtime::network_manager()->dht_controller()->get_statistics());
+}
 
-  // Check for firewall problems.
+bool
+DhtManager::log_statistics(bool force, const torrent::tracker::DhtController::statistics_type& stats) {
+  bool bootstrapping4 = log_protocol_statistics(force, "IPv4", stats.v4, m_log_v4);
+  bool bootstrapping6 = log_protocol_statistics(force, "IPv6", stats.v6, m_log_v6);
 
-  if (stats.cycle > 2 && stats.queries_sent - m_dhtPrevQueriesSent > 100 && stats.queries_received == m_dhtPrevQueriesReceived) {
-    // We should have had clients ping us at least but have received
-    // nothing, that means the UDP port is probably unreachable.
-    if (torrent::runtime::network_manager()->is_dht_active_and_receiving_requests())
-      LT_LOG("listening port appears to be unreachable, no queries received", 0);
+  bool receiving = (stats.v4.cycle != 0 && !m_log_v4.unreachable) ||
+                   (stats.v6.cycle != 0 && !m_log_v6.unreachable);
 
-    torrent::runtime::network_manager()->dht_controller()->set_receive_requests(false);
-  }
+  if (stats.v4.cycle != 0 || stats.v6.cycle != 0)
+    torrent::runtime::network_manager()->dht_controller()->set_receive_requests(receiving);
 
-  if (stats.queries_sent - m_dhtPrevQueriesSent > stats.num_nodes * 2 + 20 && stats.replies_received == m_dhtPrevRepliesReceived) {
-    // No replies to over 20 queries plus two per node we have. Probably firewalled.
-    if (!m_warned)
-      LT_LOG("listening port appears to be firewalled, no replies received", 0);
+  return bootstrapping4 || bootstrapping6;
+}
 
-    m_warned = true;
+bool
+DhtManager::log_protocol_statistics(bool force, const char* family,
+                                    const torrent::tracker::DhtController::protocol_statistics_type& stats,
+                                    protocol_log_state& state) {
+  auto& previous = state.previous;
+
+  if (stats.cycle == 0) {
+    state = {};
+    previous = stats;
     return false;
   }
 
-  m_warned = false;
+  auto delta = [](unsigned int current, unsigned int prior) {
+    return current >= prior ? current - prior : current;
+  };
 
-  if (stats.queries_received > m_dhtPrevQueriesReceived)
-    torrent::runtime::network_manager()->dht_controller()->set_receive_requests(true);
+  if (stats.cycle > 2 && delta(stats.queries_sent, previous.queries_sent) > 100 &&
+      stats.queries_received == previous.queries_received) {
+    if (!state.unreachable)
+      LT_LOG("%s listening port appears to be unreachable, no queries received", family);
 
-  // Nothing to log while bootstrapping, but check again every minute.
-  if (stats.cycle <= 1) {
-    m_dhtPrevCycle = stats.cycle;
+    state.unreachable = true;
+  } else if (stats.queries_received != previous.queries_received) {
+    state.unreachable = false;
+  }
+
+  if (delta(stats.queries_sent, previous.queries_sent) > uint64_t{stats.num_nodes} * 2 + 20 &&
+      stats.replies_received == previous.replies_received) {
+    if (!state.warned)
+      LT_LOG("%s listening port appears to be firewalled, no replies received", family);
+
+    state.warned = true;
+  } else {
+    state.warned = false;
+  }
+
+  if (stats.cycle == 1) {
+    previous.cycle = stats.cycle;
     return true;
   }
 
-  // If bootstrap completed between now and the previous check, notify user.
-  if (m_dhtPrevCycle == 1) {
+  if (previous.cycle == 1) {
     char buffer[128];
-    snprintf(buffer, sizeof(buffer), "DHT bootstrap complete, have %d nodes in %d buckets.", stats.num_nodes, stats.num_buckets);
+    snprintf(buffer, sizeof(buffer), "DHT %s bootstrap complete, have %u nodes in %u buckets.", family, stats.num_nodes, stats.num_buckets);
     control->core()->push_log_complete(buffer);
-    m_dhtPrevCycle = stats.cycle;
+    previous.cycle = stats.cycle;
     return false;
-  };
+  }
 
-  // Standard DHT statistics on first real cycle, and every 8th cycle
-  // afterwards (i.e. every 2 hours), or when forced.
-  if ((force && stats.cycle != m_dhtPrevCycle) || stats.cycle == 3 || stats.cycle > m_dhtPrevCycle + 7) {
+  if ((force && stats.cycle != previous.cycle) || (stats.cycle == 3 && previous.cycle != 3) ||
+      stats.cycle > previous.cycle + 7) {
     char buffer[256];
     snprintf(buffer, sizeof(buffer),
-             "DHT statistics: %d queries in, %d queries out, %d replies received, "
-             "%d known nodes in %d buckets, %d peers (highest: %d) tracked in %d torrents.",
-             stats.queries_received - m_dhtPrevQueriesReceived,
-             stats.queries_sent - m_dhtPrevQueriesSent,
-             stats.replies_received - m_dhtPrevRepliesReceived,
+             "DHT %s statistics: %u queries in, %u queries out, %u queries retried, %u replies received, "
+             "%u known nodes in %u buckets, %u peers (highest: %u) tracked in %u torrents.",
+             family,
+             delta(stats.queries_received, previous.queries_received),
+             delta(stats.queries_sent, previous.queries_sent),
+             delta(stats.queries_retried, previous.queries_retried),
+             delta(stats.replies_received, previous.replies_received),
              stats.num_nodes,
              stats.num_buckets,
              stats.num_peers,
@@ -294,13 +315,10 @@ DhtManager::log_statistics(bool force) {
 
     control->core()->push_log_complete(buffer);
 
-    m_dhtPrevCycle = stats.cycle;
-    m_dhtPrevQueriesSent = stats.queries_sent;
-    m_dhtPrevRepliesReceived = stats.replies_received;
-    m_dhtPrevQueriesReceived = stats.queries_received;
+    previous = stats;
   }
 
- return false;
+  return false;
 }
 
 torrent::Object
@@ -312,11 +330,14 @@ DhtManager::dht_statistics() {
   dhtStats.insert_key("throttle",         "");
 
   if (torrent::runtime::network_manager()->is_dht_active()) {
-    auto stats = torrent::runtime::network_manager()->dht_controller()->get_statistics();
+    auto all_stats = torrent::runtime::network_manager()->dht_controller()->get_statistics();
+    auto& stats = all_stats.v4.cycle == 0 && all_stats.v6.cycle != 0 ? all_stats.v6 : all_stats.v4;
+    auto& stats6 = all_stats.v6;
 
     dhtStats.insert_key("cycle",            stats.cycle);
     dhtStats.insert_key("queries_received", stats.queries_received);
     dhtStats.insert_key("queries_sent",     stats.queries_sent);
+    dhtStats.insert_key("queries_retried",  stats.queries_retried);
     dhtStats.insert_key("replies_received", stats.replies_received);
     dhtStats.insert_key("errors_received",  stats.errors_received);
     dhtStats.insert_key("errors_caught",    stats.errors_caught);
@@ -329,15 +350,16 @@ DhtManager::dht_statistics() {
     dhtStats.insert_key("torrents",         stats.num_trackers);
 
     // The IPv6 DHT (BEP 32, libtorrent-dht-ipv6.patch): its own table beside the IPv4 one.
-    dhtStats.insert_key("active6",           stats.active6);
-    dhtStats.insert_key("cycle6",            stats.cycle6);
-    dhtStats.insert_key("queries_received6", stats.queries_received6);
-    dhtStats.insert_key("queries_sent6",     stats.queries_sent6);
-    dhtStats.insert_key("replies_received6", stats.replies_received6);
-    dhtStats.insert_key("nodes6",            stats.num_nodes6);
-    dhtStats.insert_key("buckets6",          stats.num_buckets6);
-    dhtStats.insert_key("peers6",            stats.num_peers6);
-    dhtStats.insert_key("torrents6",         stats.num_trackers6);
+    dhtStats.insert_key("active6",           stats6.cycle != 0);
+    dhtStats.insert_key("cycle6",            stats6.cycle);
+    dhtStats.insert_key("queries_received6", stats6.queries_received);
+    dhtStats.insert_key("queries_sent6",     stats6.queries_sent);
+    dhtStats.insert_key("queries_retried6",  stats6.queries_retried);
+    dhtStats.insert_key("replies_received6", stats6.replies_received);
+    dhtStats.insert_key("nodes6",            stats6.num_nodes);
+    dhtStats.insert_key("buckets6",          stats6.num_buckets);
+    dhtStats.insert_key("peers6",            stats6.num_peers);
+    dhtStats.insert_key("torrents6",         stats6.num_trackers);
   }
 
   return dhtStats;
