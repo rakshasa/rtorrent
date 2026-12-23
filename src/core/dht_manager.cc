@@ -104,6 +104,7 @@ DhtManager::start_dht() {
 
   m_dhtPrevCycle = 0;
   m_dhtPrevQueriesSent = 0;
+  m_dhtPrevQueriesRetried = 0;
   m_dhtPrevRepliesReceived = 0;
   m_dhtPrevQueriesReceived = 0;
   m_dhtPrevBytesUp = 0;
@@ -234,7 +235,8 @@ DhtManager::update() {
 
 bool
 DhtManager::log_statistics(bool force) {
-  auto stats = torrent::runtime::network_manager()->dht_controller()->get_statistics();
+  auto all_stats = torrent::runtime::network_manager()->dht_controller()->get_statistics();
+  auto& stats = all_stats.v4.cycle == 0 && all_stats.v6.cycle != 0 ? all_stats.v6 : all_stats.v4;
 
   // Check for firewall problems.
 
@@ -281,10 +283,11 @@ DhtManager::log_statistics(bool force) {
   if ((force && stats.cycle != m_dhtPrevCycle) || stats.cycle == 3 || stats.cycle > m_dhtPrevCycle + 7) {
     char buffer[256];
     snprintf(buffer, sizeof(buffer),
-             "DHT statistics: %d queries in, %d queries out, %d replies received, "
+             "DHT statistics: %d queries in, %d queries out, %d queries retried, %d replies received, "
              "%d known nodes in %d buckets, %d peers (highest: %d) tracked in %d torrents.",
              stats.queries_received - m_dhtPrevQueriesReceived,
              stats.queries_sent - m_dhtPrevQueriesSent,
+             stats.queries_retried - m_dhtPrevQueriesRetried,
              stats.replies_received - m_dhtPrevRepliesReceived,
              stats.num_nodes,
              stats.num_buckets,
@@ -296,6 +299,7 @@ DhtManager::log_statistics(bool force) {
 
     m_dhtPrevCycle = stats.cycle;
     m_dhtPrevQueriesSent = stats.queries_sent;
+    m_dhtPrevQueriesRetried = stats.queries_retried;
     m_dhtPrevRepliesReceived = stats.replies_received;
     m_dhtPrevQueriesReceived = stats.queries_received;
   }
@@ -312,11 +316,14 @@ DhtManager::dht_statistics() {
   dhtStats.insert_key("throttle",         "");
 
   if (torrent::runtime::network_manager()->is_dht_active()) {
-    auto stats = torrent::runtime::network_manager()->dht_controller()->get_statistics();
+    auto all_stats = torrent::runtime::network_manager()->dht_controller()->get_statistics();
+    auto& stats = all_stats.v4.cycle == 0 && all_stats.v6.cycle != 0 ? all_stats.v6 : all_stats.v4;
+    auto& stats6 = all_stats.v6;
 
     dhtStats.insert_key("cycle",            stats.cycle);
     dhtStats.insert_key("queries_received", stats.queries_received);
     dhtStats.insert_key("queries_sent",     stats.queries_sent);
+    dhtStats.insert_key("queries_retried",  stats.queries_retried);
     dhtStats.insert_key("replies_received", stats.replies_received);
     dhtStats.insert_key("errors_received",  stats.errors_received);
     dhtStats.insert_key("errors_caught",    stats.errors_caught);
@@ -329,15 +336,16 @@ DhtManager::dht_statistics() {
     dhtStats.insert_key("torrents",         stats.num_trackers);
 
     // The IPv6 DHT (BEP 32, libtorrent-dht-ipv6.patch): its own table beside the IPv4 one.
-    dhtStats.insert_key("active6",           stats.active6);
-    dhtStats.insert_key("cycle6",            stats.cycle6);
-    dhtStats.insert_key("queries_received6", stats.queries_received6);
-    dhtStats.insert_key("queries_sent6",     stats.queries_sent6);
-    dhtStats.insert_key("replies_received6", stats.replies_received6);
-    dhtStats.insert_key("nodes6",            stats.num_nodes6);
-    dhtStats.insert_key("buckets6",          stats.num_buckets6);
-    dhtStats.insert_key("peers6",            stats.num_peers6);
-    dhtStats.insert_key("torrents6",         stats.num_trackers6);
+    dhtStats.insert_key("active6",           stats6.cycle != 0);
+    dhtStats.insert_key("cycle6",            stats6.cycle);
+    dhtStats.insert_key("queries_received6", stats6.queries_received);
+    dhtStats.insert_key("queries_sent6",     stats6.queries_sent);
+    dhtStats.insert_key("queries_retried6",  stats6.queries_retried);
+    dhtStats.insert_key("replies_received6", stats6.replies_received);
+    dhtStats.insert_key("nodes6",            stats6.num_nodes);
+    dhtStats.insert_key("buckets6",          stats6.num_buckets);
+    dhtStats.insert_key("peers6",            stats6.num_peers);
+    dhtStats.insert_key("torrents6",         stats6.num_trackers);
   }
 
   return dhtStats;

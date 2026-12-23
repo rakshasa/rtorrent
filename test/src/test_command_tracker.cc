@@ -3,7 +3,10 @@
 #include "test/src/test_command_tracker.h"
 
 #include <torrent/runtime/network_config.h>
+#include <torrent/runtime/network_manager.h>
+#include <torrent/runtime/socket_manager.h>
 #include <torrent/torrent.h>
+#include <torrent/tracker/dht_controller.h>
 
 #include "control.h"
 #include "globals.h"
@@ -70,4 +73,23 @@ TestCommandTracker::test_checked_port_value() {
   CPPUNIT_ASSERT_THROW(checked_port_value(-1, "test"), torrent::input_error);
   CPPUNIT_ASSERT_THROW(checked_port_value(65536, "test"), torrent::input_error);
   CPPUNIT_ASSERT_THROW(checked_port_value(4294967296, "test"), torrent::input_error);
+}
+
+void
+TestCommandTracker::test_dht_statistics_retries() {
+  auto* dht = torrent::runtime::network_manager()->dht_controller();
+  torrent::runtime::socket_manager()->set_max_size_and_adjust(1024);
+  torrent::runtime::network_config()->set_override_dht_port(43851);
+  dht->initialize(torrent::Object::create_map());
+  CPPUNIT_ASSERT(dht->start());
+
+  auto stats = rpc::commands.call_command("dht.statistics", torrent::Object());
+  CPPUNIT_ASSERT(stats.has_key_value("queries_retried"));
+  CPPUNIT_ASSERT(stats.has_key_value("queries_retried6"));
+  CPPUNIT_ASSERT_EQUAL(int64_t{0}, stats.get_key_value("queries_retried"));
+  CPPUNIT_ASSERT_EQUAL(int64_t{0}, stats.get_key_value("queries_retried6"));
+  CPPUNIT_ASSERT(stats.has_key_value("queries_sent"));
+  CPPUNIT_ASSERT(stats.has_key_value("queries_sent6"));
+
+  dht->stop();
 }

@@ -37,6 +37,7 @@ private:
 
   unsigned int        m_dhtPrevCycle;
   unsigned int        m_dhtPrevQueriesSent;
+  unsigned int        m_dhtPrevQueriesRetried;
   unsigned int        m_dhtPrevRepliesReceived;
   unsigned int        m_dhtPrevQueriesReceived;
   uint64_t            m_dhtPrevBytesUp;
