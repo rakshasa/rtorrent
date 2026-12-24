@@ -334,6 +334,9 @@ DownloadFactory::receive_success() {
   rpc::call_command("d.peer_exchange.set", torrent::runtime::client_config()->is_pex_enabled(), rpc::make_target(download));
 
   try {
+    if (m_session)
+      torrent::resume_load_statistics(*download->download(), resumeObject);
+
     torrent::resume_load_addresses(*download->download(), resumeObject);
     torrent::resume_load_file_priorities(*download->download(), resumeObject);
     torrent::resume_load_tracker_settings(*download->download(), resumeObject);

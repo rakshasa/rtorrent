@@ -811,6 +811,11 @@ initialize_command_download() {
   CMD2_DL_VAR_VALUE("d.state_counter",          "rtorrent", "state_counter");
   CMD2_DL_VAR_VALUE_PUBLIC("d.ignore_commands", "rtorrent", "ignore_commands");
 
+  CMD2_DL         ("d.time.downloading",  [](auto* download, auto) { return download->info()->downloading_duration().count(); });
+  CMD2_DL         ("d.time.seeding",       [](auto* download, auto) { return download->info()->seeding_duration().count(); });
+  CMD2_DL         ("d.time.active",        [](auto* download, auto) { return download->info()->active_duration().count(); });
+  CMD2_DL         ("d.timestamp.last_active", [](auto* download, auto) { return download->info()->last_active_time().count(); });
+
   CMD2_DL_TIMESTAMP("d.timestamp.started",      "rtorrent", "timestamp.started");
   CMD2_DL_TIMESTAMP("d.timestamp.finished",     "rtorrent", "timestamp.finished");
 
@@ -1015,6 +1020,10 @@ initialize_command_download() {
   rpc::rpc.mark_safe("d.size_pex");
   rpc::rpc.mark_safe("d.completed_bytes");
   rpc::rpc.mark_safe("d.complete");
+  rpc::rpc.mark_safe("d.time.downloading");
+  rpc::rpc.mark_safe("d.time.seeding");
+  rpc::rpc.mark_safe("d.time.active");
+  rpc::rpc.mark_safe("d.timestamp.last_active");
   rpc::rpc.mark_safe("d.timestamp.started");
   rpc::rpc.mark_safe("d.timestamp.finished");
   rpc::rpc.mark_safe("d.bytes_done");

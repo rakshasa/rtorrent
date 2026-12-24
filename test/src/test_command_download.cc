@@ -10,6 +10,8 @@
 #include <torrent/download/download.h>
 #include <torrent/exceptions.h>
 #include <torrent/object.h>
+#include <torrent/object_stream.h>
+#include <torrent/utils/resume.h>
 #include <torrent/runtime/download_manager.h>
 #include <torrent/runtime/network_manager.h>
 #include <torrent/torrent.h>
@@ -23,6 +25,7 @@
 #include "core/manager.h"
 #include "globals.h"
 #include "rpc/parse_commands.h"
+#include "session/download_storer.h"
 #include "session/session_manager.h"
 #include "session/thread_session.h"
 
@@ -71,6 +74,7 @@ insert_download(core::DownloadList* list, const std::string& name, const char* a
   auto* object = new torrent::Object(torrent::Object::create_map());
   object->insert_key("info", info);
   object->insert_key("rtorrent", torrent::Object::create_map());
+  object->insert_key("libtorrent_resume", torrent::Object::create_map());
 
   if (announce != nullptr)
     object->insert_key("announce", announce);
@@ -291,4 +295,40 @@ TestCommandDownload::test_tracker_message_reports_failure_with_dht_success() {
 
   TrackerTest::receive_failure(download, http);
   CPPUNIT_ASSERT_EQUAL(std::string("Tracker: [offline]"), call_d("d.message", download).as_string());
+}
+
+void
+TestCommandDownload::test_activity_statistics() {
+  auto* download = insert_download(&m_list, "activity.bin");
+
+  for (auto* key : {"d.time.downloading", "d.time.seeding", "d.time.active", "d.timestamp.last_active"})
+    CPPUNIT_ASSERT_EQUAL(int64_t{0}, call_d(key, download).as_value());
+
+  auto resume = torrent::Object::create_map();
+  resume.insert_key("time_seeding", "invalid");
+  torrent::resume_load_statistics(*download->download(), resume);
+
+  CPPUNIT_ASSERT_EQUAL(int64_t{0}, call_d("d.time.active", download).as_value());
+  CPPUNIT_ASSERT_EQUAL(int64_t{0}, call_d("d.timestamp.last_active", download).as_value());
+
+  resume.insert_key("time_downloading", 12);
+  resume.insert_key("time_seeding", 34);
+  resume.insert_key("last_active", int64_t{1700000000});
+  torrent::resume_load_statistics(*download->download(), resume);
+
+  session::DownloadStorer storer(download);
+  storer.build_resume_streams();
+
+  auto saved_stream = storer.libtorrent_stream();
+  torrent::Object saved;
+  *saved_stream >> saved;
+  CPPUNIT_ASSERT(saved.is_map());
+
+  auto* restored = insert_download(&m_list, "restored.bin");
+  torrent::resume_load_statistics(*restored->download(), saved);
+
+  CPPUNIT_ASSERT_EQUAL(int64_t{12}, call_d("d.time.downloading", restored).as_value());
+  CPPUNIT_ASSERT_EQUAL(int64_t{34}, call_d("d.time.seeding", restored).as_value());
+  CPPUNIT_ASSERT_EQUAL(int64_t{46}, call_d("d.time.active", restored).as_value());
+  CPPUNIT_ASSERT_EQUAL(int64_t{1700000000}, call_d("d.timestamp.last_active", restored).as_value());
 }
