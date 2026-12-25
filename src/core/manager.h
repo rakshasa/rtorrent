@@ -4,6 +4,7 @@
 #include <iosfwd>
 #include <memory>
 #include <vector>
+#include <torrent/exceptions.h>
 #include <torrent/utils/log_buffer.h>
 #include <torrent/object.h>
 #include <torrent/system/scheduler.h>
@@ -26,6 +27,15 @@ using ThrottlePair = std::pair<torrent::Throttle*, torrent::Throttle*>;
 using ThrottleMap  =  std::map<std::string, ThrottlePair>;
 
 class View;
+
+// Loading a magnet whose info hash already has a download is refused by
+// libtorrent; the trackers it carries can be merged into the existing
+// download instead. The type lets the UI point at that, which RPC callers
+// do not need.
+class duplicate_magnet_error : public torrent::input_error {
+public:
+  duplicate_magnet_error();
+};
 
 class Manager {
 public:
@@ -77,6 +87,11 @@ public:
   // Temporary, find a better place for this.
   void                try_create_download(const std::string& uri, int flags, const command_list_type& commands);
   void                try_create_download_expand(const std::string& uri, int flags, command_list_type commands = command_list_type());
+
+  // Adds the trackers of a magnet URI to the download with the same info
+  // hash, and returns how many were new. Throws input_error if the URI is
+  // invalid or the info hash is not loaded.
+  uint32_t            merge_magnet_trackers(const std::string& uri);
   void                try_create_download_from_meta_download(std::unique_ptr<torrent::Object> bencode, const std::string& metafile);
 
 private:
