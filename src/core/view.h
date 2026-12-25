@@ -90,6 +90,8 @@ public:
   void prev_focus() { prev_focus(1); }
 
   void sort();
+  void sort_new();
+  bool has_sort_new() const;
 
   void set_sort_new(const torrent::Object& s) { check_unlocked(); m_sortNew = s; }
   void set_sort_current(const torrent::Object& s) { check_unlocked(); m_sortCurrent = s; }
@@ -131,6 +133,7 @@ private:
 
   void        push_back(const std::shared_ptr<Download>& d) { base_type::push_back(d); }
 
+  void        sort_by(const torrent::Object& command);
   inline void insert_visible(const std::shared_ptr<Download>& d);
   inline void erase_internal(iterator itr);
 
@@ -161,6 +164,10 @@ private:
   signal_void                  m_signal_changed;
   torrent::system::callback_id m_callback_changed{torrent::system::make_callback_id()};
 };
+
+inline void View::sort()               { sort_by(m_sortCurrent); }
+inline void View::sort_new()           { sort_by(m_sortNew); }
+inline bool View::has_sort_new() const { return !m_sortNew.is_empty(); }
 
 } // namespace core
 

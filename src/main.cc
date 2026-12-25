@@ -25,6 +25,7 @@
 #include "core/dht_manager.h"
 #include "core/download.h"
 #include "core/manager.h"
+#include "core/view_manager.h"
 #include "display/canvas.h"
 #include "display/window.h"
 #include "display/manager.h"
@@ -261,7 +262,6 @@ main(int argc, char** argv) {
        "view.add = default\n"
 
        "view.add = name\n"
-       "view.sort_new     = name,((less,((d.name))))\n"
        "view.sort_current = name,((less,((d.name))))\n"
 
        "view.add = active\n"
@@ -477,12 +477,20 @@ main(int argc, char** argv) {
     torrent::net_thread::http_stack()->set_user_agent(USER_AGENT);
     torrent::runtime::initialize_network();
 
-    // Load session torrents and perform scheduled tasks to ensure session torrents are loaded
-    // before arg torrents.
     control->dht_manager()->set_auto_if_untouched_and_has_session();
     control->dht_manager()->load_dht_cache();
 
     load_session_torrents(session_thread::manager()->path());
+
+    // Sort the restored downloads once before startup hooks and argument loads.
+    // A configured insertion order already took effect during the session load.
+    auto* name_view = control->view_manager()->find_ptr_throw("name");
+
+    if (!name_view->has_sort_new()) {
+      rpc::parse_command_single(rpc::make_target(), "view.sort_new = name,((less,((d.name))))");
+      name_view->sort_new();
+    }
+
     load_arg_torrents(argv + firstArg, argv + argc);
 
     // Make sure we update the display before any scheduled tasks can run, so that loading of

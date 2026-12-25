@@ -279,13 +279,13 @@ View::prev_focus(unsigned int i) {
 }
 
 void
-View::sort() {
+View::sort_by(const torrent::Object& command) {
   check_unlocked();
 
   Download* curFocus = focus() != end_visible() ? focus()->get() : NULL;
 
   // Don't go randomly switching around equivalent elements.
-  std::stable_sort(begin(), end_visible(), view_downloads_compare(m_sortCurrent));
+  std::stable_sort(begin(), end_visible(), view_downloads_compare(command));
 
   m_focus = position(std::find_if(begin(), end_visible(), entry_is(curFocus)));
   emit_changed();
@@ -343,7 +343,10 @@ void
 View::filter_download(core::Download* download) {
   check_unlocked();
 
-  iterator itr = std::find_if(base_type::begin(), base_type::end(), entry_is(download));
+  // DownloadList appends to every view before filtering a new download.
+  auto itr = !base_type::empty() && base_type::back().get() == download
+    ? base_type::end() - 1
+    : std::find_if(base_type::begin(), base_type::end(), entry_is(download));
 
   if (itr == base_type::end())
     throw torrent::internal_error("View::filter_download(...) could not find download.");
@@ -395,7 +398,10 @@ View::clear_filter_on() {
 
 inline void
 View::insert_visible(const std::shared_ptr<Download>& d) {
-  auto itr = std::find_if(begin_visible(), end_visible(), [this, &d](const auto& d2) { return view_downloads_compare(m_sortNew)(d.get(), d2.get()); });
+  auto itr = end_visible();
+
+  if (has_sort_new())
+    itr = std::find_if(begin_visible(), end_visible(), [this, &d](const auto& d2) { return view_downloads_compare(m_sortNew)(d, d2); });
 
   m_size++;
   m_focus += (m_focus >= position(itr));

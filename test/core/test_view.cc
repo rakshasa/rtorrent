@@ -11,6 +11,7 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
+#include <cppunit/TestAssert.h>
 #include <torrent/data/download_data.h>
 #include <torrent/exceptions.h>
 #include <torrent/runtime/download_manager.h>
@@ -336,6 +337,79 @@ TestView::test_sort_filter_and_erase() {
   CPPUNIT_ASSERT_EQUAL(std::string("d1,d0"), describe_visible(*view));
   CPPUNIT_ASSERT_EQUAL(std::string("d1,d2"), describe(removed_events));
   CPPUNIT_ASSERT_EQUAL(size_t(2), control->core()->download_list()->size());
+}
+
+void
+TestView::test_batch_sort_new() {
+  auto* view = insert_view("test_view");
+  auto* d0   = insert_download();
+  auto* d1   = insert_download();
+  auto* d2   = insert_download();
+  auto* d3   = insert_download();
+
+  view->set_focus(view->begin_visible());
+  view->set_not_visible(d1);
+  CPPUNIT_ASSERT(!view->has_sort_new());
+  CPPUNIT_ASSERT_EQUAL(std::string("d0,d2,d3"), describe_visible(*view));
+
+  // Equal entries keep their relative order both in the batch and on insertion.
+  sort_rank = {{d0, 1}, {d1, 0}, {d2, 0}, {d3, 0}};
+  view->set_sort_new(command_object(compare_command));
+  view->sort_new();
+  CPPUNIT_ASSERT(view->has_sort_new());
+  CPPUNIT_ASSERT_EQUAL(std::string("d2,d3,d0"), describe_visible(*view));
+  CPPUNIT_ASSERT(view->focus() == view->end_visible() - 1);
+
+  view->set_visible(d1);
+  CPPUNIT_ASSERT_EQUAL(std::string("d2,d3,d1,d0"), describe_visible(*view));
+  CPPUNIT_ASSERT(view->focus() == view->end_visible() - 1);
+}
+
+void
+TestView::test_insert_before_filtered_entries() {
+  auto* view = insert_view("test_view");
+  auto* d0   = insert_download();
+  auto* d1   = insert_download();
+
+  view->set_sort_current(command_object(compare_command));
+  view->set_not_visible(d1);
+  view->set_focus(view->begin_visible());
+  auto* d2 = insert_download();
+
+  CPPUNIT_ASSERT_EQUAL(std::string("d0,d2"), describe_visible(*view));
+  CPPUNIT_ASSERT_EQUAL(size_t{1}, view->size_not_visible());
+  CPPUNIT_ASSERT_EQUAL(d1, view->begin_filtered()->get());
+  CPPUNIT_ASSERT(view->focus() == view->begin_visible());
+
+  sort_rank = {{d0, 2}, {d1, 0}, {d2, 1}};
+  view->set_visible(d1);
+  CPPUNIT_ASSERT_EQUAL(std::string("d0,d2,d1"), describe_visible(*view));
+  view->sort();
+  CPPUNIT_ASSERT_EQUAL(std::string("d1,d2,d0"), describe_visible(*view));
+}
+
+void
+TestView::test_filter_download_lookup() {
+  core::View view;
+  view.initialize("test_view");
+  view.set_event_added(command_object(added_command));
+
+  auto d0 = make_download();
+  auto d1 = make_download();
+  CPPUNIT_ASSERT_THROW(view.filter_download(d0.get()), torrent::internal_error);
+
+  view.insert(d0);
+  view.filter_download(d0.get());
+  CPPUNIT_ASSERT_THROW(view.filter_download(d1.get()), torrent::internal_error);
+
+  view.insert(d1);
+  view.filter_download(d1.get());
+  CPPUNIT_ASSERT_EQUAL(std::string("d0,d1"), describe_visible(view));
+
+  // Filtering an earlier visible entry moves it without firing another event.
+  view.filter_download(d0.get());
+  CPPUNIT_ASSERT_EQUAL(std::string("d1,d0"), describe_visible(view));
+  CPPUNIT_ASSERT_EQUAL(std::string("d0,d1"), describe(added_events));
 }
 
 void
