@@ -38,6 +38,13 @@ std::string     create_filter_pattern(const std::string& input);
 // Build the 'match' command the temporary view filter runs against d.name.
 torrent::Object create_filter_command(const std::string& pattern);
 
+// Key that opens the load.merge_trackers input. The duplicate info hash
+// error names this key, so the hint follows a change made here.
+constexpr int   key_merge_trackers = 'M';
+
+// How a key binding is written in messages: 'M', '^M' for a control key.
+std::string     key_to_string(int key);
+
 class DownloadList : public ElementBase {
 public:
   typedef display::WindowDownloadList              WList;
@@ -58,6 +65,7 @@ public:
     INPUT_NONE,
     INPUT_LOAD_DEFAULT,
     INPUT_LOAD_MODIFIED,
+    INPUT_LOAD_MERGE,
     INPUT_CHANGE_DIRECTORY,
     INPUT_COMMAND,
     INPUT_FILTER,

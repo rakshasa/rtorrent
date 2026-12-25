@@ -179,6 +179,11 @@ apply_load(const torrent::Object::list_type& args, int flags) {
   return torrent::Object();
 }
 
+torrent::Object
+apply_merge_trackers(const std::string& uri) {
+  return torrent::Object(static_cast<int64_t>(control->core()->merge_magnet_trackers(uri)));
+}
+
 void apply_import(const std::string& path)     { if (!rpc::parse_command_file(path)) throw torrent::input_error("Could not open option file: " + path); }
 void apply_try_import(const std::string& path) { if (!rpc::parse_command_file(path)) control->core()->push_log_std("Could not read resource file: " + path); }
 
@@ -415,6 +420,8 @@ initialize_command_events() {
   CMD2_ANY_LIST    ("load.raw_verbose_edited",       [](auto, auto& args) { return apply_load(args, core::Manager::create_raw_data | core::Manager::create_edited); });
   CMD2_ANY_LIST    ("load.raw_start_edited",         [](auto, auto& args) { return apply_load(args, core::Manager::create_quiet | core::Manager::create_start | core::Manager::create_raw_data | core::Manager::create_edited); });
   CMD2_ANY_LIST    ("load.raw_start_verbose_edited", [](auto, auto& args) { return apply_load(args, core::Manager::create_start | core::Manager::create_raw_data | core::Manager::create_edited); });
+
+  CMD2_ANY_STRING  ("load.merge_trackers",           [](auto, auto& str) { return apply_merge_trackers(str); });
 
   CMD2_ANY_VALUE   ("close_low_diskspace",        [](auto, auto& arg) { return apply_close_low_diskspace(arg, 99); });
   CMD2_ANY_VALUE   ("close_low_diskspace.normal", [](auto, auto& arg) { return apply_close_low_diskspace(arg, 3); });

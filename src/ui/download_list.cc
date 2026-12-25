@@ -4,6 +4,7 @@
 
 #include <cassert>
 #include <sstream>
+#include <string>
 #include <torrent/exceptions.h>
 #include <torrent/torrent.h>
 #include <torrent/runtime/runtime.h>
@@ -60,6 +61,20 @@ create_filter_command(const std::string& pattern) {
   command.as_dict_obj() = args;
 
   return command;
+}
+
+std::string
+key_to_string(int key) {
+  if (key >= 32 && key < 127)
+    return std::string(1, static_cast<char>(key));
+
+  if (key == 127)
+    return "^?";
+
+  if (key > 0 && key < 32)
+    return "^" + std::string(1, static_cast<char>(key + '@'));
+
+  return "Key " + std::to_string(key);
 }
 
 DownloadList::DownloadList() {
@@ -239,6 +254,10 @@ DownloadList::receive_view_input(Input type) {
     title = "load.normal";
     break;
 
+  case INPUT_LOAD_MERGE:
+    title = "load.merge_trackers";
+    break;
+
   case INPUT_CHANGE_DIRECTORY:
     title = "change_directory";
 
@@ -326,6 +345,13 @@ DownloadList::receive_exit_input(Input type) {
       control->core()->try_create_download_expand(input->str(), type == INPUT_LOAD_DEFAULT ? core::Manager::create_start : 0);
       break;
 
+    case INPUT_LOAD_MERGE:
+      if (input->str().empty())
+        break;
+
+      control->core()->merge_magnet_trackers(torrent::utils::trim_spaces_str(input->str()));
+      break;
+
     case INPUT_CHANGE_DIRECTORY:
       if (current_view()->focus() == current_view()->end_visible())
         throw torrent::input_error("No download in focus to change root directory.");
@@ -365,6 +391,10 @@ DownloadList::receive_exit_input(Input type) {
       throw torrent::internal_error("DownloadList::receive_exit_input(...) Invalid input type.");
     }
 
+  } catch (const core::duplicate_magnet_error& e) {
+    lt_log_print(torrent::LOG_ERRORS, "Input failed: %s Press %s and paste the magnet URI again to merge its trackers.",
+                 e.what(), key_to_string(key_merge_trackers).c_str());
+
   } catch (torrent::input_error& e) {
     lt_log_print(torrent::LOG_ERRORS, "Input failed: %s", e.what());
   }
@@ -376,13 +406,14 @@ DownloadList::receive_exit_input(Input type) {
 
 void
 DownloadList::setup_keys() {
-  m_bindings['\x7f']        = std::bind(&DownloadList::receive_view_input, this, INPUT_LOAD_DEFAULT);
-  m_bindings[KEY_BACKSPACE] = std::bind(&DownloadList::receive_view_input, this, INPUT_LOAD_DEFAULT);
-  m_bindings['\n']          = std::bind(&DownloadList::receive_view_input, this, INPUT_LOAD_MODIFIED);
-  m_bindings[KEY_ENTER]     = std::bind(&DownloadList::receive_view_input, this, INPUT_LOAD_MODIFIED);
-  m_bindings['\x0F']        = std::bind(&DownloadList::receive_view_input, this, INPUT_CHANGE_DIRECTORY);
-  m_bindings['X' - '@']     = std::bind(&DownloadList::receive_view_input, this, INPUT_COMMAND);
-  m_bindings['F']           = std::bind(&DownloadList::receive_view_input, this, INPUT_FILTER);
+  m_bindings['\x7f']             = std::bind(&DownloadList::receive_view_input, this, INPUT_LOAD_DEFAULT);
+  m_bindings[KEY_BACKSPACE]      = std::bind(&DownloadList::receive_view_input, this, INPUT_LOAD_DEFAULT);
+  m_bindings['\n']               = std::bind(&DownloadList::receive_view_input, this, INPUT_LOAD_MODIFIED);
+  m_bindings[KEY_ENTER]          = std::bind(&DownloadList::receive_view_input, this, INPUT_LOAD_MODIFIED);
+  m_bindings[key_merge_trackers] = std::bind(&DownloadList::receive_view_input, this, INPUT_LOAD_MERGE);
+  m_bindings['\x0F']             = std::bind(&DownloadList::receive_view_input, this, INPUT_CHANGE_DIRECTORY);
+  m_bindings['X' - '@']          = std::bind(&DownloadList::receive_view_input, this, INPUT_COMMAND);
+  m_bindings['F']                = std::bind(&DownloadList::receive_view_input, this, INPUT_FILTER);
 
   m_uiArray[DISPLAY_LOG]->bindings()[KEY_LEFT] =
     m_uiArray[DISPLAY_LOG]->bindings()[control->ui()->navigation_key(RT_KEY_LEFT)] =

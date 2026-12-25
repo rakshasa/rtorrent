@@ -2,10 +2,13 @@
 
 #include "core/manager.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <sstream>
+#include <string>
 #include <unistd.h>
 #include <sys/select.h>
 #include <fnmatch.h>
@@ -19,7 +22,9 @@
 #include <torrent/runtime/network_config.h>
 #include <torrent/runtime/network_manager.h>
 #include <torrent/system/thread.h>
+#include <torrent/tracker/tracker.h>
 #include <torrent/utils/log.h>
+#include <torrent/utils/magnet_uri.h>
 #include <torrent/utils/string_manip.h>
 
 #include "rpc/parse_commands.h"
@@ -44,6 +49,52 @@ const int Manager::create_tied;
 const int Manager::create_quiet;
 const int Manager::create_raw_data;
 const int Manager::create_edited;
+
+namespace {
+
+bool
+download_knows_tracker(core::Download* download, const std::string& url) {
+  auto controller = download->tracker_controller();
+
+  return controller.c_find_if([&url](const torrent::tracker::Tracker& tracker) {
+      return tracker.url() == url;
+    }).is_valid();
+}
+
+// Trackers added to the live tracker list do not reach the session torrent,
+// and a magnet's trackers are carried over to the real download by
+// process_meta_download through announce/announce-list. Keep the bencode in
+// sync so merged trackers survive both a restart and the metadata download
+// finishing.
+void
+bencode_add_tracker(core::Download* download, const std::string& url) {
+  torrent::Object* root = download->bencode();
+
+  if (root == nullptr)
+    return;
+
+  torrent::Object* announce_list;
+
+  if (root->has_key_list("announce-list"))
+    announce_list = &root->get_key("announce-list");
+  else
+    announce_list = &root->insert_key("announce-list", torrent::Object::create_list());
+
+  auto& list      = announce_list->as_list();
+  bool  has_group = std::any_of(list.begin(), list.end(), [](const torrent::Object& group) { return group.is_list(); });
+
+  // parse_tracker() ignores 'announce' whenever announce-list has any list
+  // entry, so a single-tracker torrent needs that entry seeded first.
+  if (!has_group && root->has_key_string("announce") && !root->get_key_string("announce").empty())
+    list.insert(list.end(), torrent::Object::create_list())->as_list().push_back(root->get_key_string("announce"));
+
+  list.insert(list.end(), torrent::Object::create_list())->as_list().push_back(url);
+}
+
+}
+
+duplicate_magnet_error::duplicate_magnet_error() :
+    torrent::input_error("Info hash already used by another torrent.") {}
 
 void
 Manager::push_log(const char* msg) {
@@ -216,6 +267,25 @@ Manager::try_create_download(const std::string& uri, int flags, const command_li
       !file_status_cache()->insert(uri))
     return;
 
+  // libtorrent refuses a magnet whose info hash is already used, which reads
+  // as a plain failure even though its trackers can be merged. Detecting it
+  // here lets the UI explain that; an invalid magnet is left to the normal
+  // path so its error stays the same.
+  if (!(flags & create_raw_data) && is_magnet_uri(uri)) {
+    bool duplicate{};
+
+    try {
+      auto hash = torrent::utils::parse_magnet_uri(uri).hash;
+
+      duplicate = download_list()->find(hash) != download_list()->end();
+
+    } catch (const torrent::input_error&) {
+    }
+
+    if (duplicate)
+      throw duplicate_magnet_error();
+  }
+
   // Adding download.
   auto f = std::make_unique<DownloadFactory>(this);
 
@@ -242,6 +312,51 @@ Manager::try_create_download(const std::string& uri, int flags, const command_li
 
   // From here the finished slot deletes it.
   f.release();
+}
+
+uint32_t
+Manager::merge_magnet_trackers(const std::string& uri) {
+  auto magnet = torrent::utils::parse_magnet_uri(uri);
+
+  auto itr = download_list()->find(magnet.hash);
+
+  if (itr == download_list()->end())
+    throw torrent::input_error("Magnet URI info hash is not loaded.");
+
+  auto*    download   = itr->get();
+  auto     controller = download->tracker_controller();
+  uint32_t added{};
+
+  for (auto& tracker_url : magnet.trackers) {
+    const std::string url = torrent::utils::trim_spaces_str(tracker_url);
+
+    if (url.empty() || download_knows_tracker(download, url))
+      continue;
+
+    try {
+      controller.add_extra_tracker(0, url);
+
+    } catch (const torrent::input_error&) {
+      // An URL with a protocol libtorrent does not support.
+      continue;
+    }
+
+    bencode_add_tracker(download, url);
+    ++added;
+  }
+
+  if (added == 0)
+    push_log_std("Magnet URI has no new trackers for the loaded download.");
+  else
+    push_log_std("Merged " + std::to_string(added) + (added == 1 ? " new tracker" : " new trackers") +
+                 " from magnet URI into the existing download.");
+
+  // A new tracker is only requested at the next timeout; ask for peers now
+  // instead of leaving the download waiting for an interval to expire.
+  if (added != 0 && download->is_active())
+    controller.manual_request(true);
+
+  return added;
 }
 
 void
