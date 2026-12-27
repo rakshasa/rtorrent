@@ -9,7 +9,7 @@
 #include <torrent/download/download.h>
 #include <torrent/peer/connection_list.h>
 #include <torrent/runtime/runtime.h>
-#include <torrent/tracker/wrappers.h>
+#include <torrent/tracker/tracker_controller.h>
 
 #include "globals.h"
 
