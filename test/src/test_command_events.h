@@ -38,6 +38,7 @@ class TestCommandEvents : public test_fixture {
   CPPUNIT_TEST(test_hashing_pass_skips_downloads_removed_by_callbacks);
   CPPUNIT_TEST(test_hashing_pass_runs_callbacks_between_downloads);
   CPPUNIT_TEST(test_hashing_pass_leaves_added_downloads_for_the_next_call);
+  CPPUNIT_TEST(test_hashing_pass_failure_starts_next_unfinished);
   CPPUNIT_TEST(test_hash_done_stops_after_stopped_handler_erases);
   CPPUNIT_TEST(test_meta_download_stops_after_stop_handler_erases);
   CPPUNIT_TEST(test_meta_download_stops_after_close_handler_erases);
@@ -97,6 +98,7 @@ public:
   void test_hashing_pass_skips_downloads_removed_by_callbacks();
   void test_hashing_pass_runs_callbacks_between_downloads();
   void test_hashing_pass_leaves_added_downloads_for_the_next_call();
+  void test_hashing_pass_failure_starts_next_unfinished();
   void test_hash_done_stops_after_stopped_handler_erases();
   void test_meta_download_stops_after_stop_handler_erases();
   void test_meta_download_stops_after_close_handler_erases();

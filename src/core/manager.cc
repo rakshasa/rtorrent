@@ -498,6 +498,8 @@ Manager::receive_hashing_changed() {
         (*itr)->set_message(hashing_failed_message + std::string(e.what()));
 
         lt_log_print_hash(torrent::LOG_TORRENT_EVENTS, (*itr)->info()->hash(), "hashing failed : %s", e.what());
+
+        m_download_list->fill_download_slots(download, lifetime);
       }
     }
   }

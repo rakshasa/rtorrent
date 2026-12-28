@@ -699,6 +699,25 @@ TestSchedulerSimple::test_hash_failure_starts_next_unfinished() {
 }
 
 void
+TestSchedulerSimple::test_hash_failure_frees_slot_before_active_handler() {
+  add_waiting_downloads(3);
+  mark_complete({2});
+  set_max_active(1);
+  set_max_downloading(1);
+
+  downloads[0]->download()->close();
+
+  CPPUNIT_ASSERT_EQUAL(std::string(), refusal("scheduler.simple.update"));
+  CPPUNIT_ASSERT_EQUAL(std::string("d0"), names(*active));
+
+  active->set_event_removed(torrent::Object(std::string("scheduler.simple.update=")));
+  downloads[0]->data()->slot_initial_hash()();
+
+  CPPUNIT_ASSERT(downloads[0]->is_hash_failed());
+  CPPUNIT_ASSERT_EQUAL(std::string("d1"), names(*active));
+}
+
+void
 TestSchedulerSimple::test_hash_done_starts_next_unfinished() {
   add_waiting_downloads(2);
   set_max_downloading(1);

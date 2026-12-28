@@ -98,6 +98,9 @@ public:
 
   void                check_hash(Download* d);
 
+  // Call once a download may no longer need its download slot.
+  void                fill_download_slots(Download* d, const std::weak_ptr<void>& lifetime);
+
   enum {
     D_SLOTS_INSERT,
     D_SLOTS_ERASE,

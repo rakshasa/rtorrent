@@ -30,6 +30,7 @@ class TestSchedulerSimple : public test_fixture {
   CPPUNIT_TEST(test_update_restarts_download_that_stopped_without_pause);
   CPPUNIT_TEST(test_failed_start_starts_next_unfinished);
   CPPUNIT_TEST(test_hash_failure_starts_next_unfinished);
+  CPPUNIT_TEST(test_hash_failure_frees_slot_before_active_handler);
   CPPUNIT_TEST(test_hash_done_starts_next_unfinished);
   CPPUNIT_TEST(test_partially_done_starts_next_unfinished);
   CPPUNIT_TEST(test_selecting_files_updates_downloading);
@@ -68,6 +69,7 @@ public:
   void test_update_restarts_download_that_stopped_without_pause();
   void test_failed_start_starts_next_unfinished();
   void test_hash_failure_starts_next_unfinished();
+  void test_hash_failure_frees_slot_before_active_handler();
   void test_hash_done_starts_next_unfinished();
   void test_partially_done_starts_next_unfinished();
   void test_selecting_files_updates_downloading();

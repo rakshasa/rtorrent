@@ -47,7 +47,8 @@ namespace core {
 // Set while resume() reports a failed start to the 'active' removal hooks.
 static bool resume_failure_reporting = false;
 
-// The 'downloading' view holds the unfinished downloads in 'active'.
+// The 'downloading' view holds the unfinished downloads in 'active', except those that failed to be
+// hash checked.
 static void
 update_downloading(Download* download, const std::weak_ptr<void>& lifetime) {
   if (lifetime.expired())
@@ -57,16 +58,16 @@ update_downloading(Download* download, const std::weak_ptr<void>& lifetime) {
   auto* downloading = control->view_manager()->find_ptr_throw("downloading");
   bool  in_active   = std::any_of(active->begin_visible(), active->end_visible(), [=](auto& d) { return d.get() == download; });
 
-  if (in_active && download->is_unfinished())
+  if (in_active && download->is_unfinished() && !download->is_hash_failed())
     downloading->set_visible(download);
   else
     downloading->set_not_visible(download);
 }
 
-// Called once a download may no longer need its download slot. This is not an event handler as those
-// run before a finished download is resumed, and not at all after a handler that fails.
-static void
-fill_download_slots(Download* download, const std::weak_ptr<void>& lifetime) {
+// This is not an event handler as those run before a finished download is resumed, and not at all
+// after a handler that fails.
+void
+DownloadList::fill_download_slots(Download* download, const std::weak_ptr<void>& lifetime) {
   update_downloading(download, lifetime);
 
   if (!lifetime.expired())
@@ -262,7 +263,7 @@ DownloadList::insert(Download* download) {
 
     (*itr)->data()->slot_initial_hash()        = std::bind(&DownloadList::hash_done, this, download);
     (*itr)->data()->slot_download_done()       = std::bind(&DownloadList::received_finished, this, download);
-    (*itr)->data()->slot_partially_done()      = [download] { fill_download_slots(download, download->lifetime()); };
+    (*itr)->data()->slot_partially_done()      = [this, download] { fill_download_slots(download, download->lifetime()); };
     (*itr)->data()->slot_partially_restarted() = [download] { update_downloading(download, download->lifetime()); };
 
     // This needs to be separated into two different calls to ensure
@@ -794,6 +795,8 @@ DownloadList::hash_done(Download* download) {
 
     auto lifetime = download->lifetime();
 
+    // Free the download slot first, as in pause().
+    update_downloading(download, lifetime);
     control->view_manager()->find_ptr_throw("active")->set_not_visible(download);
 
     if (lifetime.expired())
