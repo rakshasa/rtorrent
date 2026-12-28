@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <sys/types.h>
+#include <torrent/data/download_data.h>
 #include <torrent/exceptions.h>
 
 #include "core/manager.h"
@@ -14,9 +15,11 @@
 #include "control.h"
 #include "command_helpers.h"
 
+// A download with every selected file done has nothing left to download, but is not complete.
 static bool
 is_unfinished(core::Download* download) {
-  return download != nullptr && rpc::call_command_value("d.complete", rpc::make_target(download)) == 0;
+  return download != nullptr && download->data()->is_not_partially_done() &&
+    rpc::call_command_value("d.complete", rpc::make_target(download)) == 0;
 }
 
 static int64_t

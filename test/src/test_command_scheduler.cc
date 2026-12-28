@@ -11,6 +11,8 @@
 #include <unistd.h>
 #include <vector>
 #include <torrent/data/download_data.h>
+#include <torrent/data/file.h>
+#include <torrent/data/file_list.h>
 #include <torrent/exceptions.h>
 #include <torrent/object.h>
 #include <torrent/runtime/download_manager.h>
@@ -101,6 +103,12 @@ new_download() {
 }
 
 void
+process_events() {
+  auto process = &ThreadAccess::process_events_without_cached_time;
+  (torrent::main_thread::thread()->*process)();
+}
+
+void
 mark_hash_checked(core::Download* download, bool all_chunks = false) {
   download->download()->open();
   download->download()->set_bitfield(all_chunks);
@@ -110,8 +118,7 @@ mark_hash_checked(core::Download* download, bool all_chunks = false) {
 
   CPPUNIT_ASSERT(download->download()->hash_check(true));
 
-  auto process = &ThreadAccess::process_events_without_cached_time;
-  (torrent::main_thread::thread()->*process)();
+  process_events();
 
   download->data()->slot_initial_hash() = callback;
   CPPUNIT_ASSERT(download->is_hash_checked());
@@ -584,6 +591,21 @@ TestSchedulerSimple::test_hash_done_starts_next_unfinished() {
   downloads[0]->data()->slot_initial_hash()();
 
   CPPUNIT_ASSERT(downloads[0]->is_seeding());
+  CPPUNIT_ASSERT_EQUAL(std::string("d0,d1"), names(*active));
+}
+
+void
+TestSchedulerSimple::test_partially_done_starts_next_unfinished() {
+  add_waiting_downloads(3);
+  set_max_downloading(1);
+
+  CPPUNIT_ASSERT_EQUAL(std::string(), refusal("scheduler.simple.update"));
+  CPPUNIT_ASSERT_EQUAL(std::string("d0"), names(*active));
+
+  downloads[0]->file_list()->front()->set_priority(torrent::PRIORITY_OFF);
+  downloads[0]->download()->update_priorities();
+  process_events();
+
   CPPUNIT_ASSERT_EQUAL(std::string("d0,d1"), names(*active));
 }
 

@@ -24,6 +24,7 @@ class TestSchedulerSimple : public test_fixture {
   CPPUNIT_TEST(test_finishing_after_hash_check_respects_max_active);
   CPPUNIT_TEST(test_hash_failure_starts_next_unfinished);
   CPPUNIT_TEST(test_hash_done_starts_next_unfinished);
+  CPPUNIT_TEST(test_partially_done_starts_next_unfinished);
   CPPUNIT_TEST(test_refusal_from_started_event_is_logged);
 
   CPPUNIT_TEST_SUITE_END();
@@ -53,5 +54,6 @@ public:
   void test_finishing_after_hash_check_respects_max_active();
   void test_hash_failure_starts_next_unfinished();
   void test_hash_done_starts_next_unfinished();
+  void test_partially_done_starts_next_unfinished();
   void test_refusal_from_started_event_is_logged();
 };

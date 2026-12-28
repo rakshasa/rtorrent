@@ -243,6 +243,7 @@ DownloadList::insert(Download* download) {
 
     (*itr)->data()->slot_initial_hash()        = std::bind(&DownloadList::hash_done, this, download);
     (*itr)->data()->slot_download_done()       = std::bind(&DownloadList::received_finished, this, download);
+    (*itr)->data()->slot_partially_done()      = [download] { fill_download_slots(download, download->lifetime()); };
 
     // This needs to be separated into two different calls to ensure
     // the download remains in the view.
