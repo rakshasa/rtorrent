@@ -165,8 +165,8 @@ initialize_command_scheduler() {
   CMD2_VAR_VALUE("scheduler.max_active",      int64_t(-1));
   CMD2_VAR_VALUE("scheduler.max_downloading", int64_t(-1));
 
-  CMD2_DL("scheduler.simple.added",    std::bind(&cmd_scheduler_simple_added, std::placeholders::_1));
-  CMD2_DL("scheduler.simple.finished", std::bind(&cmd_scheduler_simple_finished, std::placeholders::_1));
-  CMD2_DL("scheduler.simple.removed",  std::bind(&cmd_scheduler_simple_removed, std::placeholders::_1));
-  CMD2_DL("scheduler.simple.update",   std::bind(&cmd_scheduler_simple_update, std::placeholders::_1));
+  CMD2_DL("scheduler.simple.added",    [](auto* download, auto) { return cmd_scheduler_simple_added(download); });
+  CMD2_DL("scheduler.simple.finished", [](auto* download, auto) { return cmd_scheduler_simple_finished(download); });
+  CMD2_DL("scheduler.simple.removed",  [](auto* download, auto) { return cmd_scheduler_simple_removed(download); });
+  CMD2_DL("scheduler.simple.update",   [](auto* download, auto) { return cmd_scheduler_simple_update(download); });
 }
