@@ -46,6 +46,14 @@ namespace core {
 // Set while resume() reports a failed start to the 'active' removal hooks.
 static bool resume_failure_reporting = false;
 
+// Called once a download may no longer need its download slot. This is not an event handler as those
+// run before a finished download is resumed, and not at all after a handler that fails.
+static void
+fill_download_slots(Download* download, const std::weak_ptr<void>& lifetime) {
+  if (!lifetime.expired())
+    DL_TRIGGER_EVENT(download, "scheduler.simple.finished");
+}
+
 inline void
 DownloadList::check_contains([[maybe_unused]] Download* d) {
 #ifdef USE_EXTRA_DEBUG
@@ -762,6 +770,7 @@ DownloadList::hash_done(Download* download) {
       return;
 
     DL_TRIGGER_EVENT(download, "event.download.hash_failed");
+    fill_download_slots(download, lifetime);
     return;
   }
 
@@ -852,7 +861,10 @@ DownloadList::hash_done(Download* download) {
     return;
   }
 
+  auto lifetime = download->lifetime();
+
   DL_TRIGGER_EVENT(download, "event.download.hash_done");
+  fill_download_slots(download, lifetime);
 }
 
 void
@@ -989,6 +1001,8 @@ DownloadList::confirm_finished(Download* download) {
            torrent::runtime::download_start_no_create |
            torrent::runtime::download_start_skip_tracker |
            torrent::runtime::download_start_keep_baseline);
+
+  fill_download_slots(download, lifetime);
 }
 
 void
