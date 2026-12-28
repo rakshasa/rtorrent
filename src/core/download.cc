@@ -123,6 +123,13 @@ Download::~Download() {
   m_download = download_type();
 }
 
+bool
+Download::is_unfinished() {
+  return data()->is_not_partially_done() &&
+    rpc::call_command_value("d.complete", rpc::make_target(this)) == 0 &&
+    rpc::call_command_value("d.hashing", rpc::make_target(this)) != variable_hashing_last;
+}
+
 uint32_t
 Download::priority() {
   return bencode()->get_key("rtorrent").get_key_value("priority");

@@ -356,6 +356,8 @@ TestCommandEvents::setUp() {
   hash_failed_events = 0;
   closed_events = 0;
   erase_on.clear();
+
+  control->view_manager()->insert("downloading");
 }
 
 void
@@ -1257,6 +1259,28 @@ TestCommandEvents::test_close_keeps_queued_hash_check() {
   CPPUNIT_ASSERT_EQUAL(size_t(1), active->size_visible());
   CPPUNIT_ASSERT_EQUAL(1, closed_events);
   CPPUNIT_ASSERT_EQUAL(std::string(), handled);
+}
+
+void
+TestCommandEvents::test_full_scheduler_keeps_place_in_hash_queue() {
+  control->view_manager()->insert("active");
+  control->view_manager()->insert("started");
+  auto target = rpc::make_target(insert_downloads(1, missing_file, nullptr, 0, 1)[0]);
+  rpc::call_command("scheduler.max_active.set", int64_t{-1});
+
+  int queued = 0;
+  queued_action = [&queued](core::Download*) { queued++; };
+
+  rpc::call_command("scheduler.simple.update", torrent::Object(), target);
+  CPPUNIT_ASSERT_EQUAL(1, queued);
+
+  // Each time it is queued again it moves to the back.
+  rpc::call_command("scheduler.max_downloading.set", int64_t{1});
+  rpc::call_command("scheduler.simple.update", torrent::Object(), target);
+  rpc::call_command("scheduler.max_downloading.set", int64_t{-1});
+  queued_action = {};
+
+  CPPUNIT_ASSERT_EQUAL(1, queued);
 }
 
 void

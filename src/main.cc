@@ -268,6 +268,10 @@ main(int argc, char** argv) {
        "view.add = active\n"
        "view.filter = active,((false))\n"
 
+       // The unfinished downloads in 'active', as limited by 'scheduler.max_downloading'.
+       "view.add = downloading\n"
+       "view.filter = downloading,((false))\n"
+
        "view.add = started\n"
        "view.filter = started,((false))\n"
        "view.event_added   = started,{(view.set_not_visible,stopped),(d.state.set,1),(scheduler.simple.added)}\n"

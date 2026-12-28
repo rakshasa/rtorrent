@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <sys/types.h>
-#include <torrent/data/download_data.h>
 #include <torrent/exceptions.h>
 
 #include "core/manager.h"
@@ -15,63 +14,46 @@
 #include "control.h"
 #include "command_helpers.h"
 
-// A download with every selected file done has nothing left to download, but is not complete.
 static bool
-is_unfinished(core::Download* download) {
-  return download != nullptr && download->data()->is_not_partially_done() &&
-    rpc::call_command_value("d.complete", rpc::make_target(download)) == 0;
-}
+has_download_slot(core::Download* download) {
+  auto*    downloading     = control->view_manager()->find_ptr_throw("downloading");
+  uint64_t max_downloading = rpc::call_command_value("scheduler.max_downloading");
 
-static int64_t
-count_unfinished(core::View* view) {
-  return std::count_if(view->begin_visible(), view->end_visible(), [](auto& d) { return is_unfinished(d.get()); });
-}
+  if (downloading->size_visible() < max_downloading)
+    return true;
 
-static bool
-has_download_slot(core::View* active) {
-  int64_t max_downloading = rpc::call_command_value("scheduler.max_downloading");
+  // Resuming a download that waits for its hash check would only move it to the back of the queue.
+  if (rpc::call_command_value("d.hashing", rpc::make_target(download)) != core::Download::variable_hashing_stopped)
+    return false;
 
-  return max_downloading < 0 || count_unfinished(active) < max_downloading;
+  // A download that stopped without being paused, as after 'd.directory.set', still has its slot.
+  return std::any_of(downloading->begin_visible(), downloading->end_visible(), [=](auto& d) { return d.get() == download; });
 }
 
 static void
-pause_active(core::View* active, core::Download* download) {
-  auto size = active->size_visible();
+pause_excess(core::View* view, uint64_t max_size) {
+  while (view->size_visible() > max_size) {
+    auto size = view->size_visible();
 
-  control->core()->download_list()->pause(download);
+    control->core()->download_list()->pause(view->begin_visible()->get());
 
-  if (active->size_visible() >= size)
-    throw torrent::input_error("Scheduler stopped: an event handler prevented the active view from shrinking.");
-}
-
-static void
-pause_excess_unfinished(core::View* active) {
-  int64_t max_downloading = rpc::call_command_value("scheduler.max_downloading");
-
-  if (max_downloading < 0)
-    return;
-
-  while (count_unfinished(active) > max_downloading) {
-    auto itr = std::find_if(active->begin_visible(), active->end_visible(), [](auto& d) { return is_unfinished(d.get()); });
-
-    pause_active(active, itr->get());
+    if (view->size_visible() >= size)
+      throw torrent::input_error("Scheduler stopped: an event handler prevented the " + view->name() + " view from shrinking.");
   }
 }
 
 static void
 resume_started(core::View* started, core::View* active, uint64_t max_active, bool only_unfinished = false) {
-  bool has_slot = has_download_slot(active);
-
   for (core::View::size_type i = 0; i < started->size_visible(); i++) {
     auto download = (started->begin_visible() + i)->get();
 
     if (download == nullptr || download->is_active())
       continue;
 
-    if (!has_slot && is_unfinished(download))
+    if (download->is_unfinished() && !has_download_slot(download))
       continue;
 
-    if (only_unfinished && !is_unfinished(download))
+    if (only_unfinished && !download->is_unfinished())
       continue;
 
     auto lifetime = download->lifetime();
@@ -85,8 +67,6 @@ resume_started(core::View* started, core::View* active, uint64_t max_active, boo
 
     if (lifetime.expired() || started->size_visible() != size || (started->begin_visible() + i)->get() != download)
       throw torrent::input_error("Scheduler stopped: an event handler changed the started view.");
-
-    has_slot = has_download_slot(active);
   }
 }
 
@@ -95,7 +75,7 @@ cmd_scheduler_simple_added(core::Download* download) {
   core::View* active     = *control->view_manager()->find("active");
   uint64_t    max_active = rpc::call_command_value("scheduler.max_active");
 
-  if (active->size_visible() < max_active && (!is_unfinished(download) || has_download_slot(active)))
+  if (active->size_visible() < max_active && (!download->is_unfinished() || has_download_slot(download)))
     control->core()->download_list()->resume(download);
 
   return torrent::Object();
@@ -103,7 +83,7 @@ cmd_scheduler_simple_added(core::Download* download) {
 
 // Finished downloads are left alone, as a free download slot is not what they are waiting for.
 torrent::Object
-cmd_scheduler_simple_finished([[maybe_unused]] core::Download* download) {
+cmd_scheduler_simple_finished() {
   if (rpc::call_command_value("scheduler.max_downloading") < 0)
     return torrent::Object();
 
@@ -127,7 +107,7 @@ cmd_scheduler_simple_removed(core::Download* download) {
 
   // Without an active limit only 'scheduler.max_downloading' can hold a download back.
   if (maxActive < 0)
-    return cmd_scheduler_simple_finished(download);
+    return cmd_scheduler_simple_finished();
 
   if ((int64_t)numActive >= maxActive)
     return torrent::Object();
@@ -141,20 +121,20 @@ cmd_scheduler_simple_removed(core::Download* download) {
 }
 
 torrent::Object
-cmd_scheduler_simple_update([[maybe_unused]] core::Download* download) {
+cmd_scheduler_simple_update() {
   core::View* viewActive = *control->view_manager()->find("active");
   core::View* viewStarted = *control->view_manager()->find("started");
 
-  uint64_t maxActive = rpc::call_command("scheduler.max_active", torrent::Object()).as_value();
+  uint64_t maxActive       = rpc::call_command("scheduler.max_active", torrent::Object()).as_value();
+  uint64_t max_downloading = rpc::call_command_value("scheduler.max_downloading");
 
-  pause_excess_unfinished(viewActive);
+  pause_excess(control->view_manager()->find_ptr_throw("downloading"), max_downloading);
 
   if (viewActive->size_visible() < maxActive) {
     resume_started(viewStarted, viewActive, maxActive);
 
   } else {
-    while (viewActive->size_visible() > maxActive)
-      pause_active(viewActive, viewActive->begin_visible()->get());
+    pause_excess(viewActive, maxActive);
   }
 
   return torrent::Object();
@@ -166,7 +146,7 @@ initialize_command_scheduler() {
   CMD2_VAR_VALUE("scheduler.max_downloading", int64_t(-1));
 
   CMD2_DL("scheduler.simple.added",    [](auto* download, auto) { return cmd_scheduler_simple_added(download); });
-  CMD2_DL("scheduler.simple.finished", [](auto* download, auto) { return cmd_scheduler_simple_finished(download); });
+  CMD2_DL("scheduler.simple.finished", [](auto, auto)           { return cmd_scheduler_simple_finished(); });
   CMD2_DL("scheduler.simple.removed",  [](auto* download, auto) { return cmd_scheduler_simple_removed(download); });
-  CMD2_DL("scheduler.simple.update",   [](auto* download, auto) { return cmd_scheduler_simple_update(download); });
+  CMD2_DL("scheduler.simple.update",   [](auto, auto)           { return cmd_scheduler_simple_update(); });
 }
