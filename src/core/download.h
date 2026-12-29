@@ -45,8 +45,7 @@ public:
   bool                is_downloading() const                   { return is_active() && !is_done(); }
   bool                is_seeding() const                       { return is_active() && is_done(); }
 
-  // False also when only every selected file is done, and during the hash check on completion.
-  bool                is_unfinished();
+  bool                is_finished_with_selected() const;
 
   // FIXME: Fixed a bug in libtorrent that caused is_hash_checked to
   // return true when the torrent is closed. Remove this redundant

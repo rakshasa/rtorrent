@@ -124,10 +124,14 @@ Download::~Download() {
 }
 
 bool
-Download::is_unfinished() {
-  return data()->is_not_partially_done() &&
-    rpc::call_command_value("d.complete", rpc::make_target(this)) == 0 &&
-    rpc::call_command_value("d.hashing", rpc::make_target(this)) != variable_hashing_last;
+Download::is_finished_with_selected() const {
+  const auto& rtorrent = m_download.bencode()->get_key("rtorrent");
+
+  // The hash check on completion clears the bitfield.
+  if (rtorrent.get_key_value("hashing") == variable_hashing_last)
+    return true;
+
+  return data()->is_partially_done() || rtorrent.get_key_value("complete") != 0;
 }
 
 uint32_t

@@ -58,7 +58,7 @@ update_downloading(Download* download, const std::weak_ptr<void>& lifetime) {
   auto* downloading = control->view_manager()->find_ptr_throw("downloading");
   bool  in_active   = std::any_of(active->begin_visible(), active->end_visible(), [=](auto& d) { return d.get() == download; });
 
-  if (in_active && download->is_unfinished() && !download->is_hash_failed())
+  if (in_active && !download->is_finished_with_selected() && !download->is_hash_failed())
     downloading->set_visible(download);
   else
     downloading->set_not_visible(download);

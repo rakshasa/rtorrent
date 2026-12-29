@@ -50,10 +50,10 @@ resume_started(core::View* started, core::View* active, uint64_t max_active, boo
     if (download == nullptr || download->is_active())
       continue;
 
-    if (download->is_unfinished() && !has_download_slot(download))
+    if (!download->is_finished_with_selected() && !has_download_slot(download))
       continue;
 
-    if (only_unfinished && !download->is_unfinished())
+    if (only_unfinished && download->is_finished_with_selected())
       continue;
 
     auto lifetime = download->lifetime();
@@ -75,7 +75,7 @@ cmd_scheduler_simple_added(core::Download* download) {
   core::View* active     = *control->view_manager()->find("active");
   uint64_t    max_active = rpc::call_command_value("scheduler.max_active");
 
-  if (active->size_visible() < max_active && (!download->is_unfinished() || has_download_slot(download)))
+  if (active->size_visible() < max_active && (download->is_finished_with_selected() || has_download_slot(download)))
     control->core()->download_list()->resume(download);
 
   return torrent::Object();
