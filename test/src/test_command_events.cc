@@ -1306,7 +1306,6 @@ TestCommandEvents::test_full_scheduler_keeps_place_in_hash_queue() {
   rpc::call_command("scheduler.simple.update", torrent::Object(), target);
   CPPUNIT_ASSERT_EQUAL(1, queued);
 
-  // Each time it is queued again it moves to the back.
   rpc::call_command("scheduler.max_downloading.set", int64_t{1});
   rpc::call_command("scheduler.simple.update", torrent::Object(), target);
   rpc::call_command("scheduler.max_downloading.set", int64_t{-1});

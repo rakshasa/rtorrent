@@ -347,7 +347,6 @@ TestSchedulerSimple::setUp() {
   downloading = *control->view_manager()->insert("scheduler_downloading");
   started     = *control->view_manager()->insert("started");
 
-  // As in main.cc.
   rpc::parse_command_single(rpc::make_target(),
                             "view.filter = scheduler_downloading,((and,((not,((d.is_finished_with_selected)))),"
                             "((or,((d.is_active)),((and,((d.state)),((d.hashing)),((not,((d.hashing_failed))))))))))");
@@ -505,7 +504,6 @@ TestSchedulerSimple::test_max_downloading_removed_starts_next_unfinished() {
   CPPUNIT_ASSERT_EQUAL(std::string(), refusal("scheduler.simple.update"));
   CPPUNIT_ASSERT_EQUAL(std::string("d0,d1,d4"), names(*active));
 
-  // Without an active limit a finished download is only inactive because the user paused it.
   pause_download(4);
   started->set_not_visible(downloads[0]);
 
@@ -606,7 +604,6 @@ TestSchedulerSimple::test_finishing_after_hash_check_respects_max_active() {
   CPPUNIT_ASSERT_EQUAL(std::string(), refusal("scheduler.simple.added", downloads[1]));
   CPPUNIT_ASSERT_EQUAL(std::string("d1"), names(*active));
 
-  // The hash check on completion takes a download out of 'active' until it is confirmed finished.
   finish_download(0);
   CPPUNIT_ASSERT_EQUAL(std::string("d1,d0"), names(*active));
 }
@@ -691,12 +688,10 @@ TestSchedulerSimple::test_update_restarts_download_that_stopped_without_pause() 
 
   CPPUNIT_ASSERT_EQUAL(std::string(), refusal("scheduler.simple.update"));
 
-  // As after 'd.directory.set' or a storage error.
   downloads[0]->download()->stop(0);
   downloads[0]->download()->close();
   CPPUNIT_ASSERT_EQUAL(int64_t{0}, rpc::call_command_value("d.hashing", rpc::make_target(downloads[0])));
 
-  // The files are hash checked before it starts.
   CPPUNIT_ASSERT_EQUAL(std::string(), refusal("scheduler.simple.update"));
   CPPUNIT_ASSERT_EQUAL(int64_t{1}, rpc::call_command_value("d.hashing", rpc::make_target(downloads[0])));
   CPPUNIT_ASSERT_EQUAL(std::string("d0"), names(*active));
@@ -750,7 +745,6 @@ TestSchedulerSimple::test_hash_failure_starts_next_unfinished() {
   CPPUNIT_ASSERT_EQUAL(std::string(), refusal("scheduler.simple.update"));
   CPPUNIT_ASSERT_EQUAL(std::string("d0"), names(*active));
 
-  // The hash check found no usable result.
   downloads[0]->data()->slot_initial_hash()();
 
   CPPUNIT_ASSERT(downloads[0]->is_hash_failed());
@@ -786,7 +780,6 @@ TestSchedulerSimple::test_hash_done_starts_next_unfinished() {
   CPPUNIT_ASSERT_EQUAL(std::string(), refusal("scheduler.simple.update"));
   CPPUNIT_ASSERT_EQUAL(std::string("d0"), names(*active));
 
-  // The hash check finds every chunk.
   mark_hash_checked(downloads[0], true);
   downloads[0]->data()->slot_initial_hash()();
 

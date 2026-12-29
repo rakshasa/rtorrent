@@ -88,7 +88,6 @@ cmd_scheduler_simple_added(core::Download* download) {
   return torrent::Object();
 }
 
-// Finished downloads are left alone, as a free download slot is not what they are waiting for.
 torrent::Object
 cmd_scheduler_simple_finished() {
   if (rpc::call_command_value("scheduler.max_downloading") < 0)
@@ -112,7 +111,6 @@ cmd_scheduler_simple_removed(core::Download* download) {
   unsigned int numActive = viewActive->size_visible();
   int64_t maxActive = rpc::call_command("scheduler.max_active", torrent::Object()).as_value();
 
-  // Without an active limit only 'scheduler.max_downloading' can hold a download back.
   if (maxActive < 0)
     return cmd_scheduler_simple_finished();
 

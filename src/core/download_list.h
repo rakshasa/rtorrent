@@ -98,7 +98,6 @@ public:
 
   void                check_hash(Download* d);
 
-  // Call once a download may no longer need its download slot.
   static void         fill_download_slots();
 
   enum {

@@ -46,8 +46,7 @@ namespace core {
 // Set while resume() reports a failed start to the 'active' removal hooks.
 static bool resume_failure_reporting = false;
 
-// This is not an event handler as those run before a finished download is resumed, and not at all
-// after a handler that fails.
+// Not an event handler, as those run before a finished download is resumed.
 void
 DownloadList::fill_download_slots() {
   rpc::commands.call_catch("scheduler.simple.finished", rpc::make_target(), torrent::Object(), "Could not start the next download: ");
