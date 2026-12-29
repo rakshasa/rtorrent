@@ -16,7 +16,7 @@
 
 static bool
 has_download_slot(core::Download* download) {
-  auto*    downloading     = control->view_manager()->find_ptr_throw("downloading");
+  auto*    downloading     = control->view_manager()->find_ptr_throw("scheduler_downloading");
   uint64_t max_downloading = rpc::call_command_value("scheduler.max_downloading");
 
   if (downloading->size_visible() < max_downloading)
@@ -128,7 +128,7 @@ cmd_scheduler_simple_update() {
   uint64_t maxActive       = rpc::call_command("scheduler.max_active", torrent::Object()).as_value();
   uint64_t max_downloading = rpc::call_command_value("scheduler.max_downloading");
 
-  pause_excess(control->view_manager()->find_ptr_throw("downloading"), max_downloading);
+  pause_excess(control->view_manager()->find_ptr_throw("scheduler_downloading"), max_downloading);
 
   if (viewActive->size_visible() < maxActive) {
     resume_started(viewStarted, viewActive, maxActive);

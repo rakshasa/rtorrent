@@ -55,7 +55,7 @@ const char* log_name        = "test_scheduler_simple";
 
 const char* changed_message = "Scheduler stopped: an event handler changed the started view.";
 const char* shrink_message  = "Scheduler stopped: an event handler prevented the active view from shrinking.";
-const char* excess_message  = "Scheduler stopped: an event handler prevented the downloading view from shrinking.";
+const char* excess_message  = "Scheduler stopped: an event handler prevented the scheduler_downloading view from shrinking.";
 
 std::vector<core::Download*> downloads;
 
@@ -325,7 +325,7 @@ TestSchedulerSimple::setUp() {
   temp_dir = path;
 
   active      = *control->view_manager()->insert("active");
-  downloading = *control->view_manager()->insert("downloading");
+  downloading = *control->view_manager()->insert("scheduler_downloading");
   started     = *control->view_manager()->insert("started");
 
   set_max_active(10);
@@ -648,7 +648,7 @@ TestSchedulerSimple::test_sorting_keeps_downloading() {
   // As in main.cc.
   downloading->set_filter(torrent::Object(std::string("false=")));
 
-  rpc::parse_command_single(rpc::make_target(), "view.sort=downloading");
+  rpc::parse_command_single(rpc::make_target(), "view.sort=scheduler_downloading");
   CPPUNIT_ASSERT_EQUAL(std::string("d0,d1"), names(*downloading));
 }
 

@@ -269,8 +269,8 @@ main(int argc, char** argv) {
        "view.filter = active,((false))\n"
 
        // The unfinished downloads in 'active', as limited by 'scheduler.max_downloading'.
-       "view.add = downloading\n"
-       "view.filter = downloading,((false))\n"
+       "view.add = scheduler_downloading\n"
+       "view.filter = scheduler_downloading,((false))\n"
 
        "view.add = started\n"
        "view.filter = started,((false))\n"

@@ -357,7 +357,7 @@ TestCommandEvents::setUp() {
   closed_events = 0;
   erase_on.clear();
 
-  control->view_manager()->insert("downloading");
+  control->view_manager()->insert("scheduler_downloading");
 }
 
 void
@@ -1126,7 +1126,7 @@ TestCommandEvents::test_hashing_pass_failure_starts_next_unfinished() {
   auto hashing     = *control->view_manager()->insert("hashing");
   auto active      = *control->view_manager()->insert("active");
   auto started     = *control->view_manager()->insert("started");
-  auto downloading = control->view_manager()->find_ptr_throw("downloading");
+  auto downloading = control->view_manager()->find_ptr_throw("scheduler_downloading");
 
   auto failing = insert_downloads(1, missing_file, manager.download_list(), 0, 1)[0];
   auto waiting = insert_downloads(1, missing_file, nullptr, 1, 1)[0];

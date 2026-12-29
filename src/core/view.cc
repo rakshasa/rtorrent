@@ -299,8 +299,8 @@ void
 View::filter() {
   check_unlocked();
 
-  // Do NOT allow filter STARTED, STOPPED and DOWNLOADING views: they are special
-  if (m_name == "started" || m_name == "stopped" || m_name == "downloading")
+  // Do NOT allow filter STARTED, STOPPED and SCHEDULER_DOWNLOADING views: they are special
+  if (m_name == "started" || m_name == "stopped" || m_name == "scheduler_downloading")
     return;
 
   // Parition the list in two steps so we know which elements changed.

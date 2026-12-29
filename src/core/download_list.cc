@@ -47,15 +47,15 @@ namespace core {
 // Set while resume() reports a failed start to the 'active' removal hooks.
 static bool resume_failure_reporting = false;
 
-// The 'downloading' view holds the unfinished downloads in 'active', except those that failed to be
-// hash checked.
+// The 'scheduler_downloading' view holds the unfinished downloads in 'active', except those that failed
+// to be hash checked.
 static void
 update_downloading(Download* download, const std::weak_ptr<void>& lifetime) {
   if (lifetime.expired())
     return;
 
   auto* active      = control->view_manager()->find_ptr_throw("active");
-  auto* downloading = control->view_manager()->find_ptr_throw("downloading");
+  auto* downloading = control->view_manager()->find_ptr_throw("scheduler_downloading");
   bool  in_active   = std::any_of(active->begin_visible(), active->end_visible(), [=](auto& d) { return d.get() == download; });
 
   if (in_active && !download->is_finished_with_selected() && !download->is_hash_failed())
@@ -698,7 +698,7 @@ DownloadList::pause(Download* download, int flags) {
     download->set_resume_flags(Download::default_resume_flags);
 
     // Free the download slot first, as a handler on the 'active' view may start another download.
-    control->view_manager()->find_ptr_throw("downloading")->set_not_visible(download);
+    control->view_manager()->find_ptr_throw("scheduler_downloading")->set_not_visible(download);
 
     if (lifetime.expired())
       return;
