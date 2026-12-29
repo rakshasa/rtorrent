@@ -47,7 +47,7 @@ public:
   using slot_download          = std::function<core::Download*(const char*)>;
   using slot_file              = std::function<torrent::File*(core::Download*, uint32_t)>;
   using slot_tracker           = std::function<torrent::tracker::Tracker(core::Download*, uint32_t)>;
-  using slot_peer              = std::function<torrent::Peer*(core::Download*, const torrent::HashString&)>;
+  using slot_peer              = std::function<torrent::Peer*(core::Download*, const torrent::sha1_hash&)>;
   using slot_response_callback = std::function<bool(const char*, uint32_t)>;
 
   enum RPCType { XML,

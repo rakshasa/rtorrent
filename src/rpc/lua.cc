@@ -224,7 +224,7 @@ object_to_target(const torrent::Object& obj, int call_flags, rpc::target_type* t
         if (index.size() != 40)
           throw torrent::input_error("invalid parameters: target is not 40 bytes long");
 
-        torrent::HashString hash;
+        torrent::sha1_hash hash;
 
         if (torrent::utils::transform_from_hex(index.c_str(), index.c_str() + 40, hash) != hash.end())
           throw torrent::input_error("invalid parameters: target is not a hex string");
@@ -386,7 +386,7 @@ execute_lua(LuaEngine* engine, rpc::target_type target_type, torrent::Object con
   switch (target_type.first) {
   case (command_base::target_download):
     core::Download*     dl_target = (core::Download*)target_type.second;
-    torrent::HashString infohash  = dl_target->info()->hash();
+    torrent::sha1_hash infohash  = dl_target->info()->hash();
     target_string                 = torrent::utils::transform_to_hex_str(infohash);
     break;
   }

@@ -8,7 +8,7 @@
 #include <torrent/ext/linked_unordered_set.h>
 
 namespace torrent {
-  class HashString;
+  class sha1_hash;
   class Object;
 }
 
@@ -19,15 +19,15 @@ class Download;
 struct DownloadListHash {
   using is_transparent = void;
 
-  size_t operator()(const torrent::HashString& hash) const;
+  size_t operator()(const torrent::sha1_hash& hash) const;
   size_t operator()(const std::shared_ptr<Download>& download) const;
 };
 
 struct DownloadListEqual {
   using is_transparent = void;
 
-  bool operator()(const torrent::HashString& hash, const std::shared_ptr<Download>& download) const;
-  bool operator()(const std::shared_ptr<Download>& download, const torrent::HashString& hash) const;
+  bool operator()(const torrent::sha1_hash& hash, const std::shared_ptr<Download>& download) const;
+  bool operator()(const std::shared_ptr<Download>& download, const torrent::sha1_hash& hash) const;
   bool operator()(const std::shared_ptr<Download>& lhs, const std::shared_ptr<Download>& rhs) const;
 };
 
@@ -56,7 +56,7 @@ public:
   void                session_save();
   void                session_save_or_throw();
 
-  iterator            find(const torrent::HashString& hash);
+  iterator            find(const torrent::sha1_hash& hash);
 
   iterator            find_hex(const char* hash);
   Download*           find_hex_ptr(const char* hash);

@@ -4,7 +4,7 @@
 #include <deque>
 #include <functional>
 #include <torrent/common.h>
-#include <torrent/hash_string.h>
+#include <torrent/types/sha1_hash.h>
 #include <torrent/tracker/tracker.h>
 
 #include "command.h"
@@ -21,7 +21,7 @@ public:
   typedef std::function<core::Download* (const char*)>                                slot_download;
   typedef std::function<torrent::File* (core::Download*, uint32_t)>                   slot_file;
   typedef std::function<torrent::tracker::Tracker (core::Download*, uint32_t)>        slot_tracker;
-  typedef std::function<torrent::Peer* (core::Download*, const torrent::HashString&)> slot_peer;
+  typedef std::function<torrent::Peer* (core::Download*, const torrent::sha1_hash&)> slot_peer;
   typedef std::function<bool (const char*, uint32_t)>                                 slot_write;
 
   static const int dialect_generic = 0;

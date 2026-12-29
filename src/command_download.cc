@@ -467,7 +467,7 @@ p_call_target(const torrent::Object::list_type& args) {
   if (download == nullptr)
     throw torrent::input_error("invalid parameters: info-hash not found");
 
-  torrent::HashString hash;
+  torrent::sha1_hash hash;
 
   if (peer_id.size() != 40)
     throw torrent::input_error("invalid argument: peer id target is not 40 bytes long");
