@@ -49,9 +49,20 @@ struct ThreadAccess : torrent::system::Thread {
   using torrent::system::Thread::set_cached_time;
 };
 
-const char* resumed_command = "event.download.resumed";
-const char* hook_command    = "test.scheduler_simple.hook";
-const char* log_name        = "test_scheduler_simple";
+const char* hook_command = "test.scheduler_simple.hook";
+const char* log_name     = "test_scheduler_simple";
+
+const std::string events[] = {
+  "event.download.finished",
+  "event.download.hash_done",
+  "event.download.hash_failed",
+  "event.download.hash_queued",
+  "event.download.hash_removed",
+  "event.download.partially_done",
+  "event.download.partially_restarted",
+  "event.download.paused",
+  "event.download.resumed",
+};
 
 const char* changed_message = "Scheduler stopped: an event handler changed the started view.";
 const char* shrink_message  = "Scheduler stopped: an event handler prevented the active view from shrinking.";
@@ -143,10 +154,8 @@ void
 add_waiting_downloads(int count) {
   add_downloads(count);
 
-  for (auto download : downloads) {
+  for (auto download : downloads)
     active->set_not_visible(download);
-    downloading->set_not_visible(download);
-  }
 }
 
 std::string
@@ -188,7 +197,7 @@ void
 mark_complete(std::initializer_list<int> indices) {
   for (int index : indices) {
     rpc::call_command_set_value("d.complete.set", 1, rpc::make_target(downloads[index]));
-    downloading->set_not_visible(downloads[index]);
+    downloading->filter_download(downloads[index]);
   }
 }
 
@@ -213,11 +222,19 @@ pause_download(int index) {
 }
 
 torrent::Object
-cmd_resumed(core::Download* download, const torrent::Object&) {
-  if (on_resumed != nullptr)
+cmd_event(const std::string& event, core::Download* download) {
+  downloading->filter_download(download);
+
+  if (event == "event.download.resumed" && on_resumed != nullptr)
     on_resumed(download);
 
   return torrent::Object();
+}
+
+void
+erase_events() {
+  for (const auto& event : events)
+    rpc::commands.erase(rpc::commands.find(event));
 }
 
 torrent::Object
@@ -309,11 +326,13 @@ TestSchedulerSimple::setUp() {
   if (!rpc::commands.has("throttle.min_uploads"))
     initialize_command_throttle();
 
-  if (!rpc::commands.has(resumed_command))
-    CMD2_DL(resumed_command, &cmd_resumed);
-
   if (!rpc::commands.has(hook_command))
     CMD2_DL(hook_command, &cmd_hook);
+
+  erase_events();
+
+  for (const auto& event : events)
+    CMD2_DL(event, [event](auto* download, auto) { return cmd_event(event, download); });
 
   downloads.clear();
   on_resumed = nullptr;
@@ -328,6 +347,11 @@ TestSchedulerSimple::setUp() {
   downloading = *control->view_manager()->insert("scheduler_downloading");
   started     = *control->view_manager()->insert("started");
 
+  // As in main.cc.
+  rpc::parse_command_single(rpc::make_target(),
+                            "view.filter = scheduler_downloading,((and,((not,((d.is_finished_with_selected)))),"
+                            "((or,((d.is_active)),((and,((d.state)),((d.hashing)),((not,((d.hashing_failed))))))))))");
+
   set_max_active(10);
   set_max_downloading(-1);
 }
@@ -339,6 +363,7 @@ TestSchedulerSimple::tearDown() {
 
   control->core()->download_list()->clear();
   control->view_manager()->clear();
+  erase_events();
 
   session::ThreadSession::destroy_thread();
   torrent::cleanup();
@@ -546,7 +571,11 @@ TestSchedulerSimple::test_update_replaces_excess_unfinished() {
 
 void
 TestSchedulerSimple::test_pause_refuses_when_handler_restores_downloading() {
-  add_downloads(3);
+  add_waiting_downloads(3);
+
+  CPPUNIT_ASSERT_EQUAL(std::string(), refusal("scheduler.simple.update"));
+  CPPUNIT_ASSERT_EQUAL(std::string("d0,d1,d2"), names(*downloading));
+
   set_max_downloading(1);
   downloading->set_event_removed(torrent::Object(std::string(hook_command) + "="));
   on_hook = &restore_to_downloading;
@@ -598,6 +627,34 @@ TestSchedulerSimple::test_hash_check_on_completion_takes_no_slot() {
 }
 
 void
+TestSchedulerSimple::test_hash_check_of_finished_takes_no_slot() {
+  add_waiting_downloads(2);
+  set_max_downloading(1);
+
+  CPPUNIT_ASSERT_EQUAL(std::string(), refusal("scheduler.simple.added", downloads[1]));
+
+  mark_complete({0});
+  downloads[0]->download()->close();
+  mark_hash_checked(downloads[0], true);
+  CPPUNIT_ASSERT_EQUAL(std::string(), refusal("scheduler.simple.added", downloads[0]));
+  CPPUNIT_ASSERT_EQUAL(std::string("d1,d0"), names(*active));
+
+  rpc::call_command("d.complete.set", int64_t{0}, rpc::make_target(downloads[0]));
+  control->core()->download_list()->check_hash(downloads[0]);
+
+  mark_hash_checked(downloads[0]);
+  CPPUNIT_ASSERT(downloads[0]->data()->is_not_partially_done());
+
+  CPPUNIT_ASSERT_EQUAL(std::string(), refusal("scheduler.simple.update"));
+  CPPUNIT_ASSERT_EQUAL(std::string("d1"), names(*active));
+
+  set_max_downloading(0);
+
+  CPPUNIT_ASSERT_EQUAL(std::string(), refusal("scheduler.simple.update"));
+  CPPUNIT_ASSERT_EQUAL(int64_t{3}, rpc::call_command_value("d.hashing", rpc::make_target(downloads[0])));
+}
+
+void
 TestSchedulerSimple::test_pausing_frees_slot() {
   add_waiting_downloads(2);
   set_max_downloading(1);
@@ -608,20 +665,6 @@ TestSchedulerSimple::test_pausing_frees_slot() {
   pause_download(0);
 
   CPPUNIT_ASSERT_EQUAL(std::string(), refusal("scheduler.simple.added", downloads[1]));
-  CPPUNIT_ASSERT_EQUAL(std::string("d1"), names(*active));
-}
-
-void
-TestSchedulerSimple::test_pausing_frees_slot_before_active_handler() {
-  add_waiting_downloads(2);
-  set_max_downloading(1);
-
-  CPPUNIT_ASSERT_EQUAL(std::string(), refusal("scheduler.simple.update"));
-  CPPUNIT_ASSERT_EQUAL(std::string("d0"), names(*active));
-
-  active->set_event_removed(torrent::Object(std::string("scheduler.simple.update=")));
-  pause_download(0);
-
   CPPUNIT_ASSERT_EQUAL(std::string("d1"), names(*active));
 }
 
@@ -642,17 +685,6 @@ TestSchedulerSimple::test_pausing_keeps_views_equal_when_handler_resumes() {
 }
 
 void
-TestSchedulerSimple::test_sorting_keeps_downloading() {
-  add_downloads(2);
-
-  // As in main.cc.
-  downloading->set_filter(torrent::Object(std::string("false=")));
-
-  rpc::parse_command_single(rpc::make_target(), "view.sort=scheduler_downloading");
-  CPPUNIT_ASSERT_EQUAL(std::string("d0,d1"), names(*downloading));
-}
-
-void
 TestSchedulerSimple::test_update_restarts_download_that_stopped_without_pause() {
   add_waiting_downloads(2);
   set_max_downloading(1);
@@ -668,6 +700,33 @@ TestSchedulerSimple::test_update_restarts_download_that_stopped_without_pause() 
   CPPUNIT_ASSERT_EQUAL(std::string(), refusal("scheduler.simple.update"));
   CPPUNIT_ASSERT_EQUAL(int64_t{1}, rpc::call_command_value("d.hashing", rpc::make_target(downloads[0])));
   CPPUNIT_ASSERT_EQUAL(std::string("d0"), names(*active));
+}
+
+void
+TestSchedulerSimple::test_added_replaces_download_that_stopped_without_pause() {
+  add_waiting_downloads(2);
+  set_max_downloading(1);
+
+  CPPUNIT_ASSERT_EQUAL(std::string(), refusal("scheduler.simple.added", downloads[0]));
+  downloads[0]->download()->stop(0);
+
+  CPPUNIT_ASSERT_EQUAL(std::string(), refusal("scheduler.simple.added", downloads[1]));
+  CPPUNIT_ASSERT(downloads[1]->is_active());
+  CPPUNIT_ASSERT_EQUAL(std::string("d1"), names(*downloading));
+}
+
+void
+TestSchedulerSimple::test_update_keeps_others_when_download_stopped_without_pause() {
+  add_waiting_downloads(2);
+  set_max_downloading(2);
+
+  CPPUNIT_ASSERT_EQUAL(std::string(), refusal("scheduler.simple.update"));
+  downloads[0]->download()->stop(0);
+  set_max_downloading(1);
+
+  CPPUNIT_ASSERT_EQUAL(std::string(), refusal("scheduler.simple.update"));
+  CPPUNIT_ASSERT(downloads[1]->is_active());
+  CPPUNIT_ASSERT_EQUAL(std::string("d1"), names(*downloading));
 }
 
 void
@@ -699,7 +758,7 @@ TestSchedulerSimple::test_hash_failure_starts_next_unfinished() {
 }
 
 void
-TestSchedulerSimple::test_hash_failure_frees_slot_before_active_handler() {
+TestSchedulerSimple::test_hash_failure_frees_slot_in_active_handler() {
   add_waiting_downloads(3);
   mark_complete({2});
   set_max_active(1);

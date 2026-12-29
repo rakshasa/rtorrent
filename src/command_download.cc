@@ -738,6 +738,7 @@ initialize_command_download() {
   CMD2_DL         ("d.is_pex_active",         [](auto* download, auto) { return download->info()->is_pex_active(); });
   CMD2_DL         ("d.is_partially_done",     CMD2_ON_DATA(is_partially_done));
   CMD2_DL         ("d.is_not_partially_done", CMD2_ON_DATA(is_not_partially_done));
+  CMD2_DL         ("d.is_finished_with_selected", [](auto* download, auto) { return download->is_finished_with_selected(); });
   CMD2_DL         ("d.is_meta",               [](auto* download, auto) { return download->info()->is_meta_download(); });
 
   CMD2_DL_V       ("d.resume",     std::bind(&core::DownloadList::resume_default, control->core()->download_list(), std::placeholders::_1));
@@ -992,6 +993,7 @@ initialize_command_download() {
   rpc::rpc.mark_safe("d.is_pex_active");
   rpc::rpc.mark_safe("d.is_partially_done");
   rpc::rpc.mark_safe("d.is_not_partially_done");
+  rpc::rpc.mark_safe("d.is_finished_with_selected");
   rpc::rpc.mark_safe("d.is_meta");
   rpc::rpc.mark_safe("d.peer_exchange");
   rpc::rpc.mark_safe("d.resume");

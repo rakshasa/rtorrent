@@ -931,7 +931,6 @@ void
 TestCommandEvents::test_hashing_view_defers_hashing_pass() {
   core::Manager manager;
   auto hashing = *control->view_manager()->insert("hashing");
-  control->view_manager()->insert("active");
   auto downloads = insert_downloads(1, missing_file, manager.download_list(), 0, 1);
   manager.set_hashing_view(hashing);
 
@@ -1029,7 +1028,6 @@ void
 TestCommandEvents::test_hashing_pass_skips_downloads_removed_by_callbacks() {
   core::Manager manager;
   auto hashing = *control->view_manager()->insert("hashing");
-  control->view_manager()->insert("active");
   auto downloads = insert_downloads(1, missing_file, manager.download_list());
   manager.set_hashing_view(hashing);
 
@@ -1056,7 +1054,6 @@ void
 TestCommandEvents::test_hashing_pass_runs_callbacks_between_downloads() {
   core::Manager manager;
   auto hashing = *control->view_manager()->insert("hashing");
-  control->view_manager()->insert("active");
   auto downloads = insert_downloads(1, missing_file, manager.download_list());
   manager.set_hashing_view(hashing);
   opened_action = [&](core::Download* download) {
@@ -1082,7 +1079,6 @@ void
 TestCommandEvents::test_hashing_pass_leaves_added_downloads_for_the_next_call() {
   core::Manager manager;
   auto hashing = *control->view_manager()->insert("hashing");
-  control->view_manager()->insert("active");
   auto downloads = insert_downloads(1, missing_file, manager.download_list(), 0, 2);
   manager.set_hashing_view(hashing);
 
@@ -1123,17 +1119,18 @@ TestCommandEvents::test_quick_shutdown_closes_open_download() {
 void
 TestCommandEvents::test_hashing_pass_failure_starts_next_unfinished() {
   core::Manager manager;
-  auto hashing     = *control->view_manager()->insert("hashing");
-  auto active      = *control->view_manager()->insert("active");
-  auto started     = *control->view_manager()->insert("started");
-  auto downloading = control->view_manager()->find_ptr_throw("scheduler_downloading");
+  auto* hashing     = *control->view_manager()->insert("hashing");
+  auto* active      = *control->view_manager()->insert("active");
+  auto* started     = *control->view_manager()->insert("started");
+  auto* downloading = control->view_manager()->find_ptr_throw("scheduler_downloading");
 
-  auto failing = insert_downloads(1, missing_file, manager.download_list(), 0, 1)[0];
-  auto waiting = insert_downloads(1, missing_file, nullptr, 1, 1)[0];
+  auto* failing = insert_downloads(1, missing_file, manager.download_list(), 0, 1)[0];
+  auto* waiting = insert_downloads(1, missing_file, nullptr, 1, 1)[0];
   started->set_not_visible(failing);
   hashing->set_not_visible(waiting);
   active->set_not_visible(waiting);
   downloading->set_not_visible(waiting);
+  downloading->set_filter(torrent::Object(std::string("not=$d.hashing_failed=")));
 
   manager.set_hashing_view(hashing);
   rpc::call_command("scheduler.max_active.set", int64_t{-1});
@@ -1144,8 +1141,7 @@ TestCommandEvents::test_hashing_pass_failure_starts_next_unfinished() {
   rpc::call_command("scheduler.max_downloading.set", int64_t{-1});
 
   CPPUNIT_ASSERT(failing->is_hash_failed());
-  CPPUNIT_ASSERT_EQUAL(size_t(1), size_t(downloading->size_visible()));
-  CPPUNIT_ASSERT(downloading->begin_visible()->get() == waiting);
+  CPPUNIT_ASSERT_EQUAL(size_t(0), size_t(downloading->size_visible()));
   CPPUNIT_ASSERT_EQUAL(size_t(2), size_t(active->size_visible()));
 
   failing->download()->close();

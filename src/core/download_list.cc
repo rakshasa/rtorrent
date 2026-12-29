@@ -1,6 +1,5 @@
 #include "config.h"
 
-#include <algorithm>
 #include <cstring>
 #include <fstream>
 #include <iostream>
@@ -47,31 +46,11 @@ namespace core {
 // Set while resume() reports a failed start to the 'active' removal hooks.
 static bool resume_failure_reporting = false;
 
-// The 'scheduler_downloading' view holds the unfinished downloads in 'active', except those that failed
-// to be hash checked.
-static void
-update_downloading(Download* download, const std::weak_ptr<void>& lifetime) {
-  if (lifetime.expired())
-    return;
-
-  auto* active      = control->view_manager()->find_ptr_throw("active");
-  auto* downloading = control->view_manager()->find_ptr_throw("scheduler_downloading");
-  bool  in_active   = std::any_of(active->begin_visible(), active->end_visible(), [=](auto& d) { return d.get() == download; });
-
-  if (in_active && !download->is_finished_with_selected() && !download->is_hash_failed())
-    downloading->set_visible(download);
-  else
-    downloading->set_not_visible(download);
-}
-
 // This is not an event handler as those run before a finished download is resumed, and not at all
 // after a handler that fails.
 void
-DownloadList::fill_download_slots(Download* download, const std::weak_ptr<void>& lifetime) {
-  update_downloading(download, lifetime);
-
-  if (!lifetime.expired())
-    DL_TRIGGER_EVENT(download, "scheduler.simple.finished");
+DownloadList::fill_download_slots() {
+  rpc::commands.call_catch("scheduler.simple.finished", rpc::make_target(), torrent::Object(), "Could not start the next download: ");
 }
 
 inline void
@@ -263,8 +242,11 @@ DownloadList::insert(Download* download) {
 
     (*itr)->data()->slot_initial_hash()        = std::bind(&DownloadList::hash_done, this, download);
     (*itr)->data()->slot_download_done()       = std::bind(&DownloadList::received_finished, this, download);
-    (*itr)->data()->slot_partially_done()      = [this, download] { fill_download_slots(download, download->lifetime()); };
-    (*itr)->data()->slot_partially_restarted() = [download] { update_downloading(download, download->lifetime()); };
+    (*itr)->data()->slot_partially_done()      = [download] {
+        DL_TRIGGER_EVENT(download, "event.download.partially_done");
+        fill_download_slots();
+      };
+    (*itr)->data()->slot_partially_restarted() = [download] { DL_TRIGGER_EVENT(download, "event.download.partially_restarted"); };
 
     // This needs to be separated into two different calls to ensure
     // the download remains in the view.
@@ -580,7 +562,6 @@ DownloadList::resume(Download* download, int flags) {
       return;
 
     rpc::parse_command_single(rpc::make_target(download), "view.set_visible=active");
-    update_downloading(download, lifetime);
 
     if (lifetime.expired())
       return;
@@ -679,7 +660,6 @@ DownloadList::resume(Download* download, int flags) {
     utils::scope_guard guard([]() { resume_failure_reporting = false; });
 
     control->view_manager()->find_ptr_throw("active")->set_not_visible(download);
-    update_downloading(download, lifetime);
   }
 }
 
@@ -697,14 +677,7 @@ DownloadList::pause(Download* download, int flags) {
 
     download->set_resume_flags(Download::default_resume_flags);
 
-    // Free the download slot first, as a handler on the 'active' view may start another download.
-    control->view_manager()->find_ptr_throw("scheduler_downloading")->set_not_visible(download);
-
-    if (lifetime.expired())
-      return;
-
     rpc::parse_command_single(rpc::make_target(download), "view.set_not_visible=active");
-    update_downloading(download, lifetime);
 
     if (lifetime.expired())
       return;
@@ -795,15 +768,13 @@ DownloadList::hash_done(Download* download) {
 
     auto lifetime = download->lifetime();
 
-    // Free the download slot first, as in pause().
-    update_downloading(download, lifetime);
     control->view_manager()->find_ptr_throw("active")->set_not_visible(download);
 
     if (lifetime.expired())
       return;
 
     DL_TRIGGER_EVENT(download, "event.download.hash_failed");
-    fill_download_slots(download, lifetime);
+    fill_download_slots();
     return;
   }
 
@@ -894,10 +865,8 @@ DownloadList::hash_done(Download* download) {
     return;
   }
 
-  auto lifetime = download->lifetime();
-
   DL_TRIGGER_EVENT(download, "event.download.hash_done");
-  fill_download_slots(download, lifetime);
+  fill_download_slots();
 }
 
 void
@@ -1035,7 +1004,7 @@ DownloadList::confirm_finished(Download* download) {
            torrent::runtime::download_start_skip_tracker |
            torrent::runtime::download_start_keep_baseline);
 
-  fill_download_slots(download, lifetime);
+  fill_download_slots();
 }
 
 void

@@ -1,6 +1,5 @@
 #include "config.h"
 
-#include <algorithm>
 #include <sys/types.h>
 #include <torrent/exceptions.h>
 
@@ -14,20 +13,24 @@
 #include "control.h"
 #include "command_helpers.h"
 
+// For downloads that stop without an event. Filtering the whole view would add finished ones being rechecked.
+static void
+drop_stopped(core::View* downloading) {
+  for (const auto& download : core::View::base_type(downloading->begin_visible(), downloading->end_visible())) {
+    if (!download->lifetime().expired())
+      downloading->filter_download(download.get());
+  }
+}
+
 static bool
-has_download_slot(core::Download* download) {
+has_download_slot() {
   auto*    downloading     = control->view_manager()->find_ptr_throw("scheduler_downloading");
   uint64_t max_downloading = rpc::call_command_value("scheduler.max_downloading");
 
-  if (downloading->size_visible() < max_downloading)
-    return true;
+  if (downloading->size_visible() >= max_downloading)
+    drop_stopped(downloading);
 
-  // Resuming a download that waits for its hash check would only move it to the back of the queue.
-  if (rpc::call_command_value("d.hashing", rpc::make_target(download)) != core::Download::variable_hashing_stopped)
-    return false;
-
-  // A download that stopped without being paused, as after 'd.directory.set', still has its slot.
-  return std::any_of(downloading->begin_visible(), downloading->end_visible(), [=](auto& d) { return d.get() == download; });
+  return downloading->size_visible() < max_downloading;
 }
 
 static void
@@ -44,16 +47,18 @@ pause_excess(core::View* view, uint64_t max_size) {
 
 static void
 resume_started(core::View* started, core::View* active, uint64_t max_active, bool only_unfinished = false) {
+  bool has_slot = has_download_slot();
+
   for (core::View::size_type i = 0; i < started->size_visible(); i++) {
     auto download = (started->begin_visible() + i)->get();
 
     if (download == nullptr || download->is_active())
       continue;
 
-    if (!download->is_finished_with_selected() && !has_download_slot(download))
+    if (only_unfinished && download->is_finished_with_selected())
       continue;
 
-    if (only_unfinished && download->is_finished_with_selected())
+    if (!has_slot && !download->is_finished_with_selected())
       continue;
 
     auto lifetime = download->lifetime();
@@ -67,6 +72,8 @@ resume_started(core::View* started, core::View* active, uint64_t max_active, boo
 
     if (lifetime.expired() || started->size_visible() != size || (started->begin_visible() + i)->get() != download)
       throw torrent::input_error("Scheduler stopped: an event handler changed the started view.");
+
+    has_slot = has_download_slot();
   }
 }
 
@@ -75,7 +82,7 @@ cmd_scheduler_simple_added(core::Download* download) {
   core::View* active     = *control->view_manager()->find("active");
   uint64_t    max_active = rpc::call_command_value("scheduler.max_active");
 
-  if (active->size_visible() < max_active && (download->is_finished_with_selected() || has_download_slot(download)))
+  if (active->size_visible() < max_active && (download->is_finished_with_selected() || has_download_slot()))
     control->core()->download_list()->resume(download);
 
   return torrent::Object();
@@ -128,7 +135,8 @@ cmd_scheduler_simple_update() {
   uint64_t maxActive       = rpc::call_command("scheduler.max_active", torrent::Object()).as_value();
   uint64_t max_downloading = rpc::call_command_value("scheduler.max_downloading");
 
-  pause_excess(control->view_manager()->find_ptr_throw("scheduler_downloading"), max_downloading);
+  if (!has_download_slot())
+    pause_excess(control->view_manager()->find_ptr_throw("scheduler_downloading"), max_downloading);
 
   if (viewActive->size_visible() < maxActive) {
     resume_started(viewStarted, viewActive, maxActive);
@@ -146,7 +154,7 @@ initialize_command_scheduler() {
   CMD2_VAR_VALUE("scheduler.max_downloading", int64_t(-1));
 
   CMD2_DL("scheduler.simple.added",    [](auto* download, auto) { return cmd_scheduler_simple_added(download); });
-  CMD2_DL("scheduler.simple.finished", [](auto, auto)           { return cmd_scheduler_simple_finished(); });
+  CMD2_ANY("scheduler.simple.finished", [](auto, auto)          { return cmd_scheduler_simple_finished(); });
   CMD2_DL("scheduler.simple.removed",  [](auto* download, auto) { return cmd_scheduler_simple_removed(download); });
   CMD2_DL("scheduler.simple.update",   [](auto, auto)           { return cmd_scheduler_simple_update(); });
 }

@@ -213,6 +213,8 @@ main(int argc, char** argv) {
        "method.insert = event.download.paused,multi|rlookup|static\n"
 
        "method.insert = event.download.finished,multi|rlookup|static\n"
+       "method.insert = event.download.partially_done,multi|rlookup|static\n"
+       "method.insert = event.download.partially_restarted,multi|rlookup|static\n"
        "method.insert = event.download.hash_done,multi|rlookup|static\n"
        "method.insert = event.download.hash_failed,multi|rlookup|static\n"
        "method.insert = event.download.hash_final_failed,multi|rlookup|static\n"
@@ -268,10 +270,6 @@ main(int argc, char** argv) {
        "view.add = active\n"
        "view.filter = active,((false))\n"
 
-       // The unfinished downloads in 'active', as limited by 'scheduler.max_downloading'.
-       "view.add = scheduler_downloading\n"
-       "view.filter = scheduler_downloading,((false))\n"
-
        "view.add = started\n"
        "view.filter = started,((false))\n"
        "view.event_added   = started,{(view.set_not_visible,stopped),(d.state.set,1),(scheduler.simple.added)}\n"
@@ -304,6 +302,13 @@ main(int argc, char** argv) {
        "view.add    = leeching\n"
        "view.filter = leeching,((and,((d.state)),((not,((d.complete))))))\n"
        "view.filter_on = leeching,event.download.resumed,event.download.paused,event.download.finished\n"
+
+       "view.add    = scheduler_downloading\n"
+       "view.filter = scheduler_downloading,((and,((not,((d.is_finished_with_selected)))),"
+                     "((or,((d.is_active)),((and,((d.state)),((d.hashing)),((not,((d.hashing_failed))))))))))\n"
+       "view.filter_on = scheduler_downloading,event.download.resumed,event.download.paused,event.download.finished,"
+                        "event.download.partially_done,event.download.partially_restarted,"
+                        "event.download.hash_queued,event.download.hash_removed,event.download.hash_done,event.download.hash_failed\n"
 
        "schedule = view.main,10,10,((view.sort,main,20))\n"
        "schedule = view.name,10,10,((view.sort,name,20))\n"
