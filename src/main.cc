@@ -76,7 +76,7 @@ initialize_rpc_slots() {
       // function.
       return d->tracker_controller().at(index);
     };
-  rpc::rpc.slot_find_peer() = [](core::Download* d, const torrent::HashString& hash) -> torrent::Peer* {
+  rpc::rpc.slot_find_peer() = [](core::Download* d, const torrent::sha1_hash& hash) -> torrent::Peer* {
       auto itr = d->connection_list()->find(hash.c_str());
 
       if (itr == d->connection_list()->end())

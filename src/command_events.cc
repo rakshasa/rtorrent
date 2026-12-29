@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 #include <torrent/rate.h>
-#include <torrent/hash_string.h>
+#include <torrent/types/sha1_hash.h>
 #include <torrent/utils/log.h>
 #include <torrent/utils/directory_events.h>
 #include <torrent/utils/file_stat.h>
@@ -236,7 +236,7 @@ apply_download_list(const torrent::Object::list_type& args) {
     if (*itr == nullptr)
       continue;
 
-    const torrent::HashString* hashString = &(*itr)->info()->hash();
+    const torrent::sha1_hash* hashString = &(*itr)->info()->hash();
 
     resultList.push_back(torrent::utils::transform_to_hex_str(*hashString));
   }

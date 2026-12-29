@@ -10,7 +10,7 @@
 #include <torrent/utils/resume.h>
 #include <torrent/exceptions.h>
 #include <torrent/download/download.h>
-#include <torrent/hash_string.h>
+#include <torrent/types/sha1_hash.h>
 #include <torrent/object.h>
 #include <torrent/object_stream.h>
 #include <torrent/runtime/download_manager.h>
@@ -101,7 +101,7 @@ DownloadList::session_save_or_throw() {
 }
 
 size_t
-DownloadListHash::operator()(const torrent::HashString& hash) const {
+DownloadListHash::operator()(const torrent::sha1_hash& hash) const {
   return std::hash<std::string_view>{}(std::string_view(hash.data(), hash.size()));
 }
 
@@ -111,12 +111,12 @@ DownloadListHash::operator()(const std::shared_ptr<Download>& download) const {
 }
 
 bool
-DownloadListEqual::operator()(const torrent::HashString& hash, const std::shared_ptr<Download>& download) const {
+DownloadListEqual::operator()(const torrent::sha1_hash& hash, const std::shared_ptr<Download>& download) const {
   return hash == download->info()->hash();
 }
 
 bool
-DownloadListEqual::operator()(const std::shared_ptr<Download>& download, const torrent::HashString& hash) const {
+DownloadListEqual::operator()(const std::shared_ptr<Download>& download, const torrent::sha1_hash& hash) const {
   return download->info()->hash() == hash;
 }
 
@@ -126,7 +126,7 @@ DownloadListEqual::operator()(const std::shared_ptr<Download>& lhs, const std::s
 }
 
 DownloadList::iterator
-DownloadList::find(const torrent::HashString& hash) {
+DownloadList::find(const torrent::sha1_hash& hash) {
   return base_type::find(hash);
 }
 
@@ -135,7 +135,7 @@ DownloadList::find_hex(const char* hash) {
   if (strlen(hash) != 40)
     return end();
 
-  torrent::HashString key;
+  torrent::sha1_hash key;
 
   if (torrent::utils::transform_from_hex(hash, hash + 40, key) != key.end())
     return end();

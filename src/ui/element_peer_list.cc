@@ -2,7 +2,7 @@
 
 #include <torrent/exceptions.h>
 #include <torrent/rate.h>
-#include <torrent/hash_string.h>
+#include <torrent/types/sha1_hash.h>
 #include <torrent/peer/connection_list.h>
 #include <torrent/peer/peer_info.h>
 

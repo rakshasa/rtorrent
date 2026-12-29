@@ -4,7 +4,7 @@
 #include <memory>
 #include <torrent/common.h>
 #include <torrent/download_info.h>
-#include <torrent/hash_string.h>
+#include <torrent/types/sha1_hash.h>
 #include <torrent/data/file_list.h>
 #include <torrent/download/download.h>
 #include <torrent/peer/connection_list.h>
@@ -127,7 +127,7 @@ Download::lifetime() const {
 
 inline bool
 Download::operator == (const std::string& str) const {
-  return str.size() == torrent::HashString::size_data && *torrent::HashString::cast_from(str) == m_download.info()->hash();
+  return str.size() == torrent::sha1_hash::size_data && *torrent::sha1_hash::cast_from_view_no_check(str) == m_download.info()->hash();
 }
 
 }

@@ -8,7 +8,7 @@
 #include <torrent/download/download.h>
 #include <torrent/download_info.h>
 #include <torrent/exceptions.h>
-#include <torrent/hash_string.h>
+#include <torrent/types/sha1_hash.h>
 #include <torrent/object.h>
 #include <torrent/object_stream.h>
 #include <torrent/runtime/download_manager.h>
@@ -58,7 +58,7 @@ static std::string
 hex_of(core::Download* download) {
   char buffer[41];
 
-  for (unsigned int i = 0; i < torrent::HashString::size_data; i++)
+  for (unsigned int i = 0; i < torrent::sha1_hash::size_data; i++)
     snprintf(buffer + i * 2, 3, "%02x", static_cast<unsigned char>(download->info()->hash()[i]));
 
   return std::string(buffer, 40);

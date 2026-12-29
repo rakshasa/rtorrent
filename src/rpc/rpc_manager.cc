@@ -91,7 +91,7 @@ RpcManager::object_to_target(const torrent::Object& obj, int call_flags, rpc::ta
       if (index.size() != 40)
         throw torrent::input_error("invalid parameters: target is not 40 bytes long");
 
-      torrent::HashString hash;
+      torrent::sha1_hash hash;
 
       if (torrent::utils::transform_from_hex(index.c_str(), index.c_str() + 40, hash) != hash.end())
         throw torrent::input_error("invalid parameters: target is not a hex string");
