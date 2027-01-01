@@ -45,8 +45,8 @@ WindowDownloadStatusbar::redraw() {
            (int)m_download->download()->downloads_max(),
            (int)m_download->download()->peers_currently_unchoked(),
            (int)m_download->download()->peers_currently_interested(),
-           (int)m_download->download()->peers_complete(),
-           (int)m_download->download()->peers_accounted(),
+           (int)m_download->download()->state()->peers_complete(),
+           (int)m_download->download()->state()->peers_accounted(),
            (int)m_download->info()->upload_unchoked(),
            (int)m_download->info()->download_unchoked(),
            (int)m_download->download()->transfer_list()->failed_count());
