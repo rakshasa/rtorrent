@@ -22,7 +22,6 @@ public:
   typedef torrent::PeerList             peer_list_type;
   typedef torrent::TrackerList          tracker_list_type;
   typedef torrent::ConnectionList       connection_list_type;
-  typedef download_type::ConnectionType connection_type;
 
   static constexpr uint32_t default_resume_flags = ~uint32_t{} & ~torrent::runtime::download_open_enable_fallocate;
 

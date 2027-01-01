@@ -155,8 +155,8 @@ apply_d_delete_tied(core::Download* download) {
 
 torrent::Object
 apply_d_connection_type(core::Download* download, const std::string& name) {
-  torrent::download::Download::ConnectionType t =
-    (torrent::download::Download::ConnectionType)torrent::option_find_string(torrent::OPTION_CONNECTION_TYPE, name.c_str());
+  torrent::download::ConnectionType t =
+    static_cast<torrent::download::ConnectionType>(torrent::option_find_string(torrent::OPTION_CONNECTION_TYPE, name.c_str()));
 
   download->download()->set_connection_type(t);
   return torrent::Object();
