@@ -660,6 +660,30 @@ TestCommandEvents::test_resume_with_erasing_and_failing_handler() {
 }
 
 void
+TestCommandEvents::test_resume_stops_after_start_callback_erases() {
+  auto downloads = insert_downloads(1, missing_file, nullptr, 0, 1);
+  auto* list     = control->core()->download_list();
+  auto lifetime  = downloads[0]->lifetime();
+  control->view_manager()->insert("active");
+  mark_hash_checked(downloads[0], false);
+
+  auto& state = downloads[0]->download()->bencode()->get_key("rtorrent");
+  state.insert_key("state_changed", int64_t{0});
+  state.insert_key("state_counter", int64_t{0});
+  state.insert_key("priority", int64_t{2});
+  state.insert_key("connection_leech", std::string("leech"));
+  state.insert_key("choke_heuristics.up.leech", std::string("upload_leech"));
+  state.insert_key("choke_heuristics.down.leech", std::string("download_leech"));
+  const_cast<torrent::DownloadInfo*>(downloads[0]->info())->set_flags(torrent::DownloadInfo::flag_private);
+
+  downloads[0]->download()->on_start([&] { list->erase_ptr(downloads[0]); });
+  list->resume(downloads[0]);
+
+  CPPUNIT_ASSERT_MESSAGE(lifetime.expired() ? "" : downloads[0]->message(), lifetime.expired());
+  CPPUNIT_ASSERT(list->empty());
+}
+
+void
 TestCommandEvents::test_pause_with_erasing_handler() {
   auto downloads = insert_downloads(1, missing_file);
   auto view      = *control->view_manager()->insert("active");
@@ -671,6 +695,22 @@ TestCommandEvents::test_pause_with_erasing_handler() {
 
   CPPUNIT_ASSERT_EQUAL(std::string("d0"), handled);
   CPPUNIT_ASSERT_EQUAL(size_t(4), control->core()->download_list()->size());
+}
+
+void
+TestCommandEvents::test_pause_stops_after_stop_callback_erases() {
+  auto downloads = insert_downloads(1, missing_file, nullptr, 0, 1);
+  auto* list     = control->core()->download_list();
+  auto lifetime  = downloads[0]->lifetime();
+  control->view_manager()->insert("active");
+  mark_hash_checked(downloads[0], true);
+  downloads[0]->download()->start();
+
+  downloads[0]->download()->on_stop([&] { list->erase_ptr(downloads[0]); });
+  list->pause(downloads[0]);
+
+  CPPUNIT_ASSERT(lifetime.expired());
+  CPPUNIT_ASSERT(list->empty());
 }
 
 void
