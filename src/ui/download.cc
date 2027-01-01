@@ -350,8 +350,8 @@ Download::bind_keys() {
   m_bindings['+'] = std::bind(&Download::receive_next_priority, this);
   m_bindings['-'] = std::bind(&Download::receive_prev_priority, this);
 
-  m_bindings['t'] = std::bind(&torrent::download::Download::manual_request, m_download->download(), false);
-  m_bindings['T'] = std::bind(&torrent::download::Download::manual_request, m_download->download(), true);
+  m_bindings['t'] = [d = m_download] { d->tracker_controller().manual_request(false); };
+  m_bindings['T'] = [d = m_download] { d->tracker_controller().manual_request(true); };
 
   const char* keys = control->ui()->get_throttle_keys();
 

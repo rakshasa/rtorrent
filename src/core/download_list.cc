@@ -229,7 +229,7 @@ DownloadList::insert(Download* download) {
   LT_LOG_DOWNLOAD_DEBUG("inserting download", 0);
 
   try {
-    download->download()->on_open([download] {
+    download->download()->state()->on_open([download] {
         DL_TRIGGER_EVENT(download, "event.download.opened");
       });
 
@@ -460,7 +460,7 @@ DownloadList::close_quick(Download* download) {
   // handled by some parameter to the close function, or some other
   // way of giving the client more control of when STOPPED requests
   // are sent.
-  download->download()->manual_cancel();
+  download->tracker_controller().close();
 }
 
 void
@@ -968,7 +968,7 @@ DownloadList::confirm_finished(Download* download) {
 
   // Send the completed request before resuming so we don't reset the
   // up/downloaded baseline.
-  download->download()->send_completed();
+  download->tracker_controller().send_completed_event();
 
   // The finished event may erase the download.
   auto lifetime = download->lifetime();

@@ -814,7 +814,7 @@ initialize_command_download() {
   CMD2_DL_TIMESTAMP("d.timestamp.started",      "rtorrent", "timestamp.started");
   CMD2_DL_TIMESTAMP("d.timestamp.finished",     "rtorrent", "timestamp.finished");
 
-  CMD2_DL         ("d.connection_current",     [](auto* d, auto)     { return torrent::option_to_c_str_or_throw(torrent::OPTION_CONNECTION_TYPE, d->download()->connection_type()); });
+  CMD2_DL         ("d.connection_current",     [](auto* d, auto)     { return torrent::option_to_c_str_or_throw(torrent::OPTION_CONNECTION_TYPE, d->download()->state()->connection_type()); });
   CMD2_DL_STRING_V("d.connection_current.set", [](auto* d, auto arg) { apply_d_connection_type(d, arg); });
 
   CMD2_DL_VAR_STRING("d.connection_leech",      "rtorrent", "connection_leech");
@@ -862,8 +862,8 @@ initialize_command_download() {
   CMD2_DL         ("d.peers_connected",     std::bind(&torrent::ConnectionList::size, CMD2_BIND_CL));
   CMD2_DL         ("d.peers_not_connected", std::bind(&torrent::PeerList::available_list_size, CMD2_BIND_PL));
 
-  CMD2_DL         ("d.peers_complete",      CMD2_ON_DL(peers_complete));
-  CMD2_DL         ("d.peers_accounted",     CMD2_ON_DL(peers_accounted));
+  CMD2_DL         ("d.peers_complete",      [](auto* d, auto) { return d->download()->state()->peers_complete(); });
+  CMD2_DL         ("d.peers_accounted",     [](auto* d, auto) { return d->download()->state()->peers_accounted(); });
 
   CMD2_DL_V       ("d.disconnect.seeders",        std::bind(&torrent::ConnectionList::erase_seeders, CMD2_BIND_CL));
 
@@ -883,8 +883,8 @@ initialize_command_download() {
   CMD2_DL         ("d.size_bytes",     CMD2_ON_FL(size_bytes));
   CMD2_DL         ("d.size_chunks",    CMD2_ON_FL(size_chunks));
   CMD2_DL         ("d.chunk_size",     CMD2_ON_FL(chunk_size));
-  CMD2_DL         ("d.size_pex",       CMD2_ON_DL(size_pex));
-  CMD2_DL         ("d.max_size_pex",   CMD2_ON_DL(max_size_pex));
+  CMD2_DL         ("d.size_pex",       [](auto* d, auto) { return d->download()->info()->size_pex(); });
+  CMD2_DL         ("d.max_size_pex",   [](auto* d, auto) { return d->download()->info()->max_size_pex(); });
 
   CMD2_DL         ("d.chunks_seen",      std::bind(&d_chunks_seen, std::placeholders::_1));
 
@@ -895,8 +895,8 @@ initialize_command_download() {
   CMD2_DL         ("d.wanted_chunks",    CMD2_ON_DATA(wanted_chunks));
 
   // Do not exposre d.tracker_announce.force to regular users.
-  CMD2_DL_V       ("d.tracker_announce",       std::bind(&torrent::download::Download::manual_request, CMD2_BIND_DL, false));
-  CMD2_DL_V       ("d.tracker_announce.force", std::bind(&torrent::download::Download::manual_request, CMD2_BIND_DL, true));
+  CMD2_DL_V       ("d.tracker_announce",       [](auto* d, auto) { d->tracker_controller().manual_request(false); });
+  CMD2_DL_V       ("d.tracker_announce.force", [](auto* d, auto) { d->tracker_controller().manual_request(true); });
 
   CMD2_DL         ("d.tracker_numwant",      std::bind(&torrent::tracker::TrackerController::numwant, CMD2_BIND_TC));
   CMD2_DL_VALUE_V ("d.tracker_numwant.set",  std::bind(&torrent::tracker::TrackerController::set_numwant, CMD2_BIND_TC, std::placeholders::_2));

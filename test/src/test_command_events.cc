@@ -676,7 +676,7 @@ TestCommandEvents::test_resume_stops_after_start_callback_erases() {
   state.insert_key("choke_heuristics.down.leech", std::string("download_leech"));
   const_cast<torrent::DownloadInfo*>(downloads[0]->info())->set_flags(torrent::DownloadInfo::flag_private);
 
-  downloads[0]->download()->on_start([&] { list->erase_ptr(downloads[0]); });
+  downloads[0]->download()->state()->on_start([&] { list->erase_ptr(downloads[0]); });
   list->resume(downloads[0]);
 
   CPPUNIT_ASSERT_MESSAGE(lifetime.expired() ? "" : downloads[0]->message(), lifetime.expired());
@@ -706,7 +706,7 @@ TestCommandEvents::test_pause_stops_after_stop_callback_erases() {
   mark_hash_checked(downloads[0], true);
   downloads[0]->download()->start();
 
-  downloads[0]->download()->on_stop([&] { list->erase_ptr(downloads[0]); });
+  downloads[0]->download()->state()->on_stop([&] { list->erase_ptr(downloads[0]); });
   list->pause(downloads[0]);
 
   CPPUNIT_ASSERT(lifetime.expired());
