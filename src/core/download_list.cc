@@ -624,6 +624,9 @@ DownloadList::resume(Download* download, int flags) {
     download->set_priority(download->priority());
     download->download()->start(download->resume_flags());
 
+    if (lifetime.expired() || !download->download()->info()->is_active())
+      return;
+
     // A start that works retires the failure an earlier resume reported.
     if (download->message().starts_with(resume_failed_message))
       download->set_message("");
@@ -686,6 +689,10 @@ DownloadList::pause(Download* download, int flags) {
       return;
 
     download->download()->stop(flags);
+
+    if (lifetime.expired() || !download->download()->info()->is_open() || download->download()->info()->is_active())
+      return;
+
     torrent::resume_save_progress(*download->download(), download->download()->bencode()->get_key("libtorrent_resume"));
 
     // TODO: This is actually for pause, not stop... And doesn't get

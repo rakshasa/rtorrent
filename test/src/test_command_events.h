@@ -13,8 +13,10 @@ class TestCommandEvents : public test_fixture {
 
   CPPUNIT_TEST(test_resume_with_erasing_handler);
   CPPUNIT_TEST(test_resume_with_erasing_and_failing_handler);
+  CPPUNIT_TEST(test_resume_stops_after_start_callback_erases);
   CPPUNIT_TEST(test_pause_with_erasing_handler);
   CPPUNIT_TEST(test_pause_with_erasing_and_failing_handler);
+  CPPUNIT_TEST(test_pause_stops_after_stop_callback_erases);
   CPPUNIT_TEST(test_close_directly_with_erasing_handler);
   CPPUNIT_TEST(test_close_quick_with_erasing_handler);
   CPPUNIT_TEST(test_shutdown_with_erasing_handlers);
@@ -71,8 +73,10 @@ public:
   void test_hash_failure_with_erasing_handler();
   void test_resume_with_erasing_handler();
   void test_resume_with_erasing_and_failing_handler();
+  void test_resume_stops_after_start_callback_erases();
   void test_pause_with_erasing_handler();
   void test_pause_with_erasing_and_failing_handler();
+  void test_pause_stops_after_stop_callback_erases();
   void test_close_directly_with_erasing_handler();
   void test_close_quick_with_erasing_handler();
   void test_shutdown_with_erasing_handlers();
