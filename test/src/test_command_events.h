@@ -40,12 +40,14 @@ class TestCommandEvents : public test_fixture {
   CPPUNIT_TEST(test_hashing_pass_skips_downloads_removed_by_callbacks);
   CPPUNIT_TEST(test_hashing_pass_runs_callbacks_between_downloads);
   CPPUNIT_TEST(test_hashing_pass_leaves_added_downloads_for_the_next_call);
+  CPPUNIT_TEST(test_hashing_pass_failure_starts_next_unfinished);
   CPPUNIT_TEST(test_hash_done_stops_after_stopped_handler_erases);
   CPPUNIT_TEST(test_meta_download_stops_after_stop_handler_erases);
   CPPUNIT_TEST(test_meta_download_stops_after_close_handler_erases);
   CPPUNIT_TEST(test_check_hash_logs_after_erasing_and_failing_handler);
 
   CPPUNIT_TEST(test_close_keeps_queued_hash_check);
+  CPPUNIT_TEST(test_full_scheduler_keeps_place_in_hash_queue);
   CPPUNIT_TEST(test_close_keeps_queued_hash_check_of_closed_download);
   CPPUNIT_TEST(test_close_stops_running_hash_check);
   CPPUNIT_TEST(test_close_clears_stopped_hash_queue);
@@ -100,11 +102,13 @@ public:
   void test_hashing_pass_skips_downloads_removed_by_callbacks();
   void test_hashing_pass_runs_callbacks_between_downloads();
   void test_hashing_pass_leaves_added_downloads_for_the_next_call();
+  void test_hashing_pass_failure_starts_next_unfinished();
   void test_hash_done_stops_after_stopped_handler_erases();
   void test_meta_download_stops_after_stop_handler_erases();
   void test_meta_download_stops_after_close_handler_erases();
   void test_check_hash_logs_after_erasing_and_failing_handler();
   void test_close_keeps_queued_hash_check();
+  void test_full_scheduler_keeps_place_in_hash_queue();
   void test_close_keeps_queued_hash_check_of_closed_download();
   void test_close_stops_running_hash_check();
   void test_close_clears_stopped_hash_queue();

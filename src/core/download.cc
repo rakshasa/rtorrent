@@ -123,6 +123,17 @@ Download::~Download() {
   m_download = download_type();
 }
 
+bool
+Download::is_finished_with_selected() const {
+  const auto& rtorrent = m_download.bencode()->get_key("rtorrent");
+
+  // The hash check on completion clears the bitfield.
+  if (rtorrent.get_key_value("hashing") == variable_hashing_last)
+    return true;
+
+  return data()->is_partially_done() || rtorrent.get_key_value("complete") != 0;
+}
+
 uint32_t
 Download::priority() {
   return bencode()->get_key("rtorrent").get_key_value("priority");

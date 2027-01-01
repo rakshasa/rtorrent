@@ -46,6 +46,12 @@ namespace core {
 // Set while resume() reports a failed start to the 'active' removal hooks.
 static bool resume_failure_reporting = false;
 
+// Not an event handler, as those run before a finished download is resumed.
+void
+DownloadList::fill_download_slots() {
+  rpc::commands.call_catch("scheduler.simple.finished", rpc::make_target(), torrent::Object(), "Could not start the next download: ");
+}
+
 inline void
 DownloadList::check_contains([[maybe_unused]] Download* d) {
 #ifdef USE_EXTRA_DEBUG
@@ -235,6 +241,11 @@ DownloadList::insert(Download* download) {
 
     (*itr)->data()->slot_initial_hash()        = std::bind(&DownloadList::hash_done, this, download);
     (*itr)->data()->slot_download_done()       = std::bind(&DownloadList::received_finished, this, download);
+    (*itr)->data()->slot_partially_done()      = [download] {
+        DL_TRIGGER_EVENT(download, "event.download.partially_done");
+        fill_download_slots();
+      };
+    (*itr)->data()->slot_partially_restarted() = [download] { DL_TRIGGER_EVENT(download, "event.download.partially_restarted"); };
 
     // This needs to be separated into two different calls to ensure
     // the download remains in the view.
@@ -769,6 +780,7 @@ DownloadList::hash_done(Download* download) {
       return;
 
     DL_TRIGGER_EVENT(download, "event.download.hash_failed");
+    fill_download_slots();
     return;
   }
 
@@ -860,6 +872,7 @@ DownloadList::hash_done(Download* download) {
   }
 
   DL_TRIGGER_EVENT(download, "event.download.hash_done");
+  fill_download_slots();
 }
 
 void
@@ -996,6 +1009,8 @@ DownloadList::confirm_finished(Download* download) {
            torrent::runtime::download_start_no_create |
            torrent::runtime::download_start_skip_tracker |
            torrent::runtime::download_start_keep_baseline);
+
+  fill_download_slots();
 }
 
 void

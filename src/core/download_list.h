@@ -98,6 +98,8 @@ public:
 
   void                check_hash(Download* d);
 
+  static void         fill_download_slots();
+
   enum {
     D_SLOTS_INSERT,
     D_SLOTS_ERASE,
