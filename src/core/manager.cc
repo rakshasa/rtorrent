@@ -9,7 +9,7 @@
 #include <unistd.h>
 #include <sys/select.h>
 #include <fnmatch.h>
-#include <torrent/utils/resume.h>
+#include <torrent/download/resume.h>
 #include <torrent/object.h>
 #include <torrent/exceptions.h>
 #include <torrent/object_stream.h>

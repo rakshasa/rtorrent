@@ -13,6 +13,7 @@
 #include <vector>
 #include <cppunit/TestAssert.h>
 #include <torrent/data/download_data.h>
+#include <torrent/download/resume.h>
 #include <torrent/exceptions.h>
 #include <torrent/runtime/download_manager.h>
 #include <torrent/system/scheduler.h>
@@ -488,7 +489,7 @@ TestView::test_filter_refuses_view_changes() {
   auto d1 = insert_download();
   d1->set_initial_directory("/dev/null");
   d1->download()->open();
-  d1->download()->set_bitfield(true);
+  torrent::resume_set_bitfield(*d1->download(), true);
   d1->data()->slot_initial_hash() = [] {};
   CPPUNIT_ASSERT(d1->download()->hash_check(true));
   auto process = &TestThreadAccess::process_events_without_cached_time;

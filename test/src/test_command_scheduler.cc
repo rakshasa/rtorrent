@@ -10,6 +10,7 @@
 #include <unistd.h>
 #include <vector>
 #include <torrent/data/download_data.h>
+#include <torrent/download/resume.h>
 #include <torrent/exceptions.h>
 #include <torrent/object.h>
 #include <torrent/runtime/download_manager.h>
@@ -95,7 +96,7 @@ new_download() {
 void
 mark_hash_checked(core::Download* download) {
   download->download()->open();
-  download->download()->set_bitfield(false);
+  torrent::resume_set_bitfield(*download->download(), false);
 
   auto callback = download->data()->slot_initial_hash();
   download->data()->slot_initial_hash() = [] {};

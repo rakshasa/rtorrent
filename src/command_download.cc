@@ -883,8 +883,8 @@ initialize_command_download() {
   CMD2_DL         ("d.size_bytes",     CMD2_ON_FL(size_bytes));
   CMD2_DL         ("d.size_chunks",    CMD2_ON_FL(size_chunks));
   CMD2_DL         ("d.chunk_size",     CMD2_ON_FL(chunk_size));
-  CMD2_DL         ("d.size_pex",       [](auto* d, auto) { return d->download()->info()->size_pex(); });
-  CMD2_DL         ("d.max_size_pex",   [](auto* d, auto) { return d->download()->info()->max_size_pex(); });
+  CMD2_DL         ("d.size_pex",       [](auto* d, auto) { return d->download()->state()->size_pex(); });
+  CMD2_DL         ("d.max_size_pex",   [](auto* d, auto) { return d->download()->state()->max_size_pex(); });
 
   CMD2_DL         ("d.chunks_seen",      std::bind(&d_chunks_seen, std::placeholders::_1));
 

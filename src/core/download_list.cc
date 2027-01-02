@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 #include <torrent/data/file.h>
-#include <torrent/utils/resume.h>
+#include <torrent/download/resume.h>
 #include <torrent/exceptions.h>
 #include <torrent/download/download.h>
 #include <torrent/types/sha1_hash.h>

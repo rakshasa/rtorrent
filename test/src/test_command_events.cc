@@ -11,6 +11,7 @@
 #include <unistd.h>
 #include <cppunit/TestAssert.h>
 #include <torrent/data/download_data.h>
+#include <torrent/download/resume.h>
 #include <torrent/download_info.h>
 #include <torrent/exceptions.h>
 #include <torrent/object.h>
@@ -266,7 +267,7 @@ insert_hidden_view(const std::string& name, const std::vector<core::Download*>& 
 void
 mark_hash_checked(core::Download* download, bool complete) {
   download->download()->open();
-  download->download()->set_bitfield(complete);
+  torrent::resume_set_bitfield(*download->download(), complete);
   auto callback = download->data()->slot_initial_hash();
   download->data()->slot_initial_hash() = [] {};
   CPPUNIT_ASSERT(download->download()->hash_check(true));

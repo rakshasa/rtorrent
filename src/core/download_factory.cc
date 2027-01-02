@@ -10,7 +10,7 @@
 #include <stdexcept>
 #include <sys/stat.h>
 #include <torrent/utils/log.h>
-#include <torrent/utils/resume.h>
+#include <torrent/download/resume.h>
 #include <torrent/object.h>
 #include <torrent/object_stream.h>
 #include <torrent/exceptions.h>
@@ -497,7 +497,7 @@ DownloadFactory::initialize_rtorrent(Download* download, torrent::Object* rtorre
     download->info()->mutable_down_rate()->set_total(rtorrent->get_key_value("total_downloaded"));
 
   if (rtorrent->has_key_value("chunks_done") && rtorrent->has_key_value("chunks_wanted"))
-    download->download()->set_chunks_done(rtorrent->get_key_value("chunks_done"), rtorrent->get_key_value("chunks_wanted"));
+    torrent::resume_set_chunks_done(*download->download(), rtorrent->get_key_value("chunks_done"), rtorrent->get_key_value("chunks_wanted"));
 
   download->set_throttle_name(rtorrent->has_key_string("throttle_name")
                               ? rtorrent->get_key_string("throttle_name")

@@ -11,7 +11,7 @@
 #include <torrent/object.h>
 #include <torrent/object_stream.h>
 #include <torrent/utils/log.h>
-#include <torrent/utils/resume.h>
+#include <torrent/download/resume.h>
 #include <torrent/utils/string_manip.h>
 
 #include "globals.h"
