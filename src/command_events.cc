@@ -9,6 +9,7 @@
 #include <torrent/utils/log.h>
 #include <torrent/utils/directory_events.h>
 #include <torrent/utils/file_stat.h>
+#include <torrent/utils/magnet_uri.h>
 #include <torrent/utils/string_manip.h>
 
 #include "globals.h"
@@ -177,6 +178,41 @@ apply_load(const torrent::Object::list_type& args, int flags) {
   control->core()->try_create_download_expand(filename, flags, commands);
 
   return torrent::Object();
+}
+
+torrent::Object
+merge_magnet_trackers(const std::string& uri) {
+  auto magnet = torrent::utils::parse_magnet_uri(uri);
+
+  auto itr = control->core()->download_list()->find(magnet.hash);
+
+  if (itr == control->core()->download_list()->end())
+    throw torrent::input_error("Magnet URI info hash is not loaded.");
+
+  auto*   download = itr->get();
+  int64_t added{};
+
+  for (const auto& tracker_url : magnet.trackers) {
+    const std::string url = torrent::utils::trim_spaces_str(tracker_url);
+
+    if (url.empty())
+      continue;
+
+    try {
+      added += rpc::commands.call_command_d("d.tracker.insert_if_missing", download,
+                                            rpc::create_object_list(int64_t{0}, url)).as_value();
+
+    } catch (const torrent::input_error& e) {
+      // d.tracker.insert_if_missing only throws for a tracker protocol libtorrent
+      // does not support; let any other error through.
+      if (std::string(e.what()).find("matching tracker protocol") == std::string::npos)
+        throw;
+    }
+  }
+
+  control->core()->push_log_std(std::to_string(added) + " added trackers");
+
+  return torrent::Object(added);
 }
 
 void apply_import(const std::string& path)     { if (!rpc::parse_command_file(path)) throw torrent::input_error("Could not open option file: " + path); }
@@ -415,6 +451,8 @@ initialize_command_events() {
   CMD2_ANY_LIST    ("load.raw_verbose_edited",       [](auto, auto& args) { return apply_load(args, core::Manager::create_raw_data | core::Manager::create_edited); });
   CMD2_ANY_LIST    ("load.raw_start_edited",         [](auto, auto& args) { return apply_load(args, core::Manager::create_quiet | core::Manager::create_start | core::Manager::create_raw_data | core::Manager::create_edited); });
   CMD2_ANY_LIST    ("load.raw_start_verbose_edited", [](auto, auto& args) { return apply_load(args, core::Manager::create_start | core::Manager::create_raw_data | core::Manager::create_edited); });
+
+  CMD2_ANY_STRING  ("load.merge_trackers",           std::bind(&merge_magnet_trackers, std::placeholders::_2));
 
   CMD2_ANY_VALUE   ("close_low_diskspace",        [](auto, auto& arg) { return apply_close_low_diskspace(arg, 99); });
   CMD2_ANY_VALUE   ("close_low_diskspace.normal", [](auto, auto& arg) { return apply_close_low_diskspace(arg, 3); });

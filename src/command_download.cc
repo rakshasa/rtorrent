@@ -489,11 +489,8 @@ p_call_target(const torrent::Object::list_type& args) {
   return rpc::commands.call(command_key.c_str(), torrent::Object::create_list_range(itr, args.end()));
 }
 
-torrent::Object
-download_tracker_insert(core::Download* download, const torrent::Object::list_type& args) {
-  if (args.size() != 2)
-    throw torrent::input_error("Wrong argument count.");
-
+static uint32_t
+download_tracker_insert_group(const torrent::Object::list_type& args) {
   int64_t group = 0;
 
   if (args.front().is_string()) {
@@ -506,9 +503,35 @@ download_tracker_insert(core::Download* download, const torrent::Object::list_ty
   if (group < 0 || group > 32)
     throw torrent::input_error("Tracker group number invalid.");
 
-  download->tracker_controller().add_extra_tracker(group, args.back().as_string());
+  return static_cast<uint32_t>(group);
+}
+
+torrent::Object
+download_tracker_insert(core::Download* download, const torrent::Object::list_type& args) {
+  if (args.size() != 2)
+    throw torrent::input_error("Wrong argument count.");
+
+  download->tracker_controller().add_extra_tracker(download_tracker_insert_group(args), args.back().as_string());
 
   return torrent::Object();
+}
+
+torrent::Object
+download_tracker_insert_if_missing(core::Download* download, const torrent::Object::list_type& args) {
+  if (args.size() != 2)
+    throw torrent::input_error("Wrong argument count.");
+
+  uint32_t    group = download_tracker_insert_group(args);
+  std::string url   = args.back().as_string();
+
+  auto controller = download->tracker_controller();
+
+  if (controller.c_find_if([&url](const auto& tracker) { return tracker.url() == url; }).is_valid())
+    return torrent::Object(int64_t{0});
+
+  controller.add_extra_tracker(group, url);
+
+  return torrent::Object(int64_t{1});
 }
 
 //
@@ -908,6 +931,7 @@ initialize_command_download() {
   CMD2_DL         ("d.tracker.has_active_not_scrape", std::bind(&torrent::tracker::TrackerController::has_active_trackers_not_scrape, CMD2_BIND_TC));
   CMD2_DL         ("d.tracker.has_usable",            std::bind(&torrent::tracker::TrackerController::has_usable_trackers, CMD2_BIND_TC));
   CMD2_DL_LIST    ("d.tracker.insert",                std::bind(&download_tracker_insert, std::placeholders::_1, std::placeholders::_2));
+  CMD2_DL_LIST    ("d.tracker.insert_if_missing",     std::bind(&download_tracker_insert_if_missing, std::placeholders::_1, std::placeholders::_2));
   CMD2_DL_VALUE_V ("d.tracker.send_scrape",           [](auto download, uint64_t arg) { download->tracker_controller().scrape_request(arg); });
 
   CMD2_DL         ("d.directory",                   CMD2_ON_FL(root_dir));
