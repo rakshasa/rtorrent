@@ -47,6 +47,8 @@ DownloadStorer::build_streams(bool skip_static) {
   torrent::resume_save_progress(*download, resume_base);
   torrent::resume_save_uncertain_pieces(*download, resume_base);
 
+  torrent::resume_save_statistics(*download, resume_base);
+
   torrent::resume_save_addresses(*download, resume_base);
   torrent::resume_save_file_priorities(*download, resume_base);
   torrent::resume_save_tracker_settings(*download, resume_base);
