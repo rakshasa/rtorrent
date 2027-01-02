@@ -1035,6 +1035,11 @@ DownloadList::process_meta_download(Download* download) {
   if (download->bencode()->has_key("announce-list"))
     bencode->insert_key("announce-list", torrent::Object()).swap(download->bencode()->get_key("announce-list"));
 
+  // Trackers added through d.tracker.insert only exist in the old tracker
+  // list, so pass them on to the new download through its resume data.
+  torrent::resume_save_tracker_settings(*download->download(),
+                                        bencode->insert_key("libtorrent_resume", torrent::Object::create_map()));
+
   erase_ptr(download);
 
   control->core()->try_create_download_from_meta_download(std::move(bencode), metafile);

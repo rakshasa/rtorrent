@@ -33,6 +33,8 @@ rtorrent_Test_Common = \
 	helpers/utils.h
 
 rtorrent_Test_Core_SOURCES = $(rtorrent_Test_Common) \
+	core/test_magnet_merge.cc \
+	core/test_magnet_merge.h \
 	core/test_view.cc \
 	core/test_view.h
 
