@@ -44,12 +44,12 @@ DownloadStorer::build_streams(bool skip_static) {
   rtorrent_base.insert_key("total_downloaded", m_download->info()->down_rate()->total());
 
   // Don't save for completed torrents when we've cleared the uncertain_pieces.
-  torrent::resume_save_progress(*download, resume_base);
-  torrent::resume_save_uncertain_pieces(*download, resume_base);
+  torrent::download::resume_save_progress(*download, resume_base);
+  torrent::download::resume_save_uncertain_pieces(*download, resume_base);
 
-  torrent::resume_save_addresses(*download, resume_base);
-  torrent::resume_save_file_priorities(*download, resume_base);
-  torrent::resume_save_tracker_settings(*download, resume_base);
+  torrent::download::resume_save_addresses(*download, resume_base);
+  torrent::download::resume_save_file_priorities(*download, resume_base);
+  torrent::download::resume_save_tracker_settings(*download, resume_base);
 
   // Temp fixing of all flags, move to a better place:
   resume_base.set_flags(torrent::Object::flag_session_data);

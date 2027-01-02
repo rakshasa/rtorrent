@@ -13,8 +13,10 @@
 #include <vector>
 #include <cppunit/TestAssert.h>
 #include <torrent/data/download_data.h>
+#include <torrent/data/file_list.h>
 #include <torrent/download/resume.h>
 #include <torrent/exceptions.h>
+#include <torrent/object.h>
 #include <torrent/runtime/download_manager.h>
 #include <torrent/system/scheduler.h>
 #include <torrent/system/thread.h>
@@ -38,6 +40,13 @@ void initialize_command_download();
 void initialize_command_system();
 
 namespace {
+
+void
+set_test_bitfield(torrent::download::Download download, bool complete) {
+  auto resume = torrent::Object::create_map();
+  resume.insert_key("bitfield", complete ? download.file_list()->bitfield()->size_bits() : 0);
+  CPPUNIT_ASSERT(torrent::download::resume_load_bitfield(download, resume));
+}
 
 struct TestThreadAccess : torrent::system::Thread {
   using torrent::system::Thread::process_events_without_cached_time;
@@ -489,7 +498,7 @@ TestView::test_filter_refuses_view_changes() {
   auto d1 = insert_download();
   d1->set_initial_directory("/dev/null");
   d1->download()->open();
-  torrent::resume_set_bitfield(*d1->download(), true);
+  set_test_bitfield(*d1->download(), true);
   d1->data()->slot_initial_hash() = [] {};
   CPPUNIT_ASSERT(d1->download()->hash_check(true));
   auto process = &TestThreadAccess::process_events_without_cached_time;

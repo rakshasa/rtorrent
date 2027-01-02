@@ -276,7 +276,7 @@ DownloadFactory::receive_success() {
   torrent::Object& resumeObject = root->insert_preserve_copy("libtorrent_resume", torrent::Object::create_map()).first->second;
 
   if (!m_session && !m_edited)
-    torrent::resume_clear_progress(*download->download(), resumeObject);
+    torrent::download::resume_clear_progress(*download->download(), resumeObject);
 
   rtorrent->insert_key("key", download->tracker_controller().key());
 
@@ -348,9 +348,9 @@ DownloadFactory::receive_success() {
   rpc::call_command("d.peer_exchange.set", torrent::runtime::client_config()->is_pex_enabled(), rpc::make_target(download));
 
   try {
-    torrent::resume_load_addresses(*download->download(), resumeObject);
-    torrent::resume_load_file_priorities(*download->download(), resumeObject);
-    torrent::resume_load_tracker_settings(*download->download(), resumeObject);
+    torrent::download::resume_load_addresses(*download->download(), resumeObject);
+    torrent::download::resume_load_file_priorities(*download->download(), resumeObject);
+    torrent::download::resume_load_tracker_settings(*download->download(), resumeObject);
 
   } catch (const torrent::input_error& e) {
     std::string msg = std::string(session_invalid_message) + ": " + e.what();
@@ -496,8 +496,7 @@ DownloadFactory::initialize_rtorrent(Download* download, torrent::Object* rtorre
   if (rtorrent->has_key_value("total_downloaded"))
     download->info()->mutable_down_rate()->set_total(rtorrent->get_key_value("total_downloaded"));
 
-  if (rtorrent->has_key_value("chunks_done") && rtorrent->has_key_value("chunks_wanted"))
-    torrent::resume_set_chunks_done(*download->download(), rtorrent->get_key_value("chunks_done"), rtorrent->get_key_value("chunks_wanted"));
+  torrent::download::resume_load_cached_progress(*download->download(), *rtorrent);
 
   download->set_throttle_name(rtorrent->has_key_string("throttle_name")
                               ? rtorrent->get_key_string("throttle_name")

@@ -10,6 +10,7 @@
 #include <unistd.h>
 #include <vector>
 #include <torrent/data/download_data.h>
+#include <torrent/data/file_list.h>
 #include <torrent/download/resume.h>
 #include <torrent/exceptions.h>
 #include <torrent/object.h>
@@ -40,6 +41,13 @@ void initialize_command_system();
 void initialize_command_ui();
 
 namespace {
+
+void
+set_test_bitfield(torrent::download::Download download, bool complete) {
+  auto resume = torrent::Object::create_map();
+  resume.insert_key("bitfield", complete ? download.file_list()->bitfield()->size_bits() : 0);
+  CPPUNIT_ASSERT(torrent::download::resume_load_bitfield(download, resume));
+}
 
 struct ThreadAccess : torrent::system::Thread {
   using torrent::system::Thread::process_events_without_cached_time;
@@ -96,7 +104,7 @@ new_download() {
 void
 mark_hash_checked(core::Download* download) {
   download->download()->open();
-  torrent::resume_set_bitfield(*download->download(), false);
+  set_test_bitfield(*download->download(), false);
 
   auto callback = download->data()->slot_initial_hash();
   download->data()->slot_initial_hash() = [] {};

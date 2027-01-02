@@ -465,7 +465,7 @@ Manager::receive_hashing_changed() {
       // not empty then we have already loaded any existing resume
       // data.
       if ((*itr)->download()->file_list()->bitfield()->empty())
-        torrent::resume_load_progress(*(*itr)->download(), (*itr)->download()->bencode()->get_key("libtorrent_resume"));
+        torrent::download::resume_load_progress(*(*itr)->download(), (*itr)->download()->bencode()->get_key("libtorrent_resume"));
 
       if (tryQuick) {
         if ((*itr)->download()->hash_check(true))

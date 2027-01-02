@@ -370,8 +370,8 @@ DownloadList::close_files(Download* download) {
     if (lifetime.expired() || !download->download()->info()->is_open() || download->download()->info()->is_active())
       return false;
 
-    if (torrent::resume_check_target_files(*download->download(), download->download()->bencode()->get_key("libtorrent_resume")))
-      torrent::resume_save_progress(*download->download(), download->download()->bencode()->get_key("libtorrent_resume"));
+    if (torrent::download::resume_check_target_files(*download->download(), download->download()->bencode()->get_key("libtorrent_resume")))
+      torrent::download::resume_save_progress(*download->download(), download->download()->bencode()->get_key("libtorrent_resume"));
   }
 
   if (download->download()->info()->is_open()) {
@@ -612,7 +612,7 @@ DownloadList::resume(Download* download, int flags) {
       // updating mtime.
       //
       // Disabling this due to the new resume code.
-      //      torrent::resume_save_progress(*download->download(), download->download()->bencode()->get_key("libtorrent_resume"), true);
+      //      torrent::download::resume_save_progress(*download->download(), download->download()->bencode()->get_key("libtorrent_resume"), true);
     }
 
     // If the DHT server is set to auto, start it now.
@@ -693,7 +693,7 @@ DownloadList::pause(Download* download, int flags) {
     if (lifetime.expired() || !download->download()->info()->is_open() || download->download()->info()->is_active())
       return;
 
-    torrent::resume_save_progress(*download->download(), download->download()->bencode()->get_key("libtorrent_resume"));
+    torrent::download::resume_save_progress(*download->download(), download->download()->bencode()->get_key("libtorrent_resume"));
 
     // TODO: This is actually for pause, not stop... And doesn't get
     // called when the download isn't active, but was in the 'started'
@@ -825,7 +825,7 @@ DownloadList::hash_done(Download* download) {
     // Save resume data so we update time-stamps and priorities if
     // they were invalid/changed while loading/hashing.
     rpc::call_command("d.complete.set", (int64_t)download->is_done(), rpc::make_target(download));
-    torrent::resume_save_progress(*download->download(), download->download()->bencode()->get_key("libtorrent_resume"));
+    torrent::download::resume_save_progress(*download->download(), download->download()->bencode()->get_key("libtorrent_resume"));
 
     if (rpc::call_command_value("d.state", rpc::make_target(download)) == 1) {
       auto lifetime = download->lifetime();
@@ -893,7 +893,7 @@ DownloadList::hash_queue(Download* download, int type) {
       return;
   }
 
-  torrent::resume_clear_progress(*download->download(), download->download()->bencode()->get_key("libtorrent_resume"));
+  torrent::download::resume_clear_progress(*download->download(), download->download()->bencode()->get_key("libtorrent_resume"));
 
   download->set_hash_failed(false);
   rpc::call_command_set_value("d.hashing.set", type, rpc::make_target(download));
